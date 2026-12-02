@@ -1,4 +1,6 @@
-# synced 2026-12-02T11:37:04.338882+08:00
+# synced 2026-12-02T11:57:05.991557+08:00
+勇士對爵士
+爭論
 郭可盈
 巴菲特逝世
 dario amodei
@@ -7,5 +9,3 @@ dario amodei
 陳松伶
 收入中位數
 bayern vs hertha
-巴菲特
-warren buffett
