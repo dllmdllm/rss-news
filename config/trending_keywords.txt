@@ -1,4 +1,5 @@
-# synced 2026-12-07T01:36:17.900335+08:00
+# synced 2026-12-07T01:56:31.179537+08:00
+arsenal
 la liga
 皇家馬德裏
 spurs vs arsenal
@@ -8,4 +9,3 @@ athletic vs real madrid
 畢爾包對皇家馬德裏
 飛機
 newcastle vs sunderland
-單立文
