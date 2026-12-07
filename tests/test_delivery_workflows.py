@@ -1,1 +1,77 @@
-IiIiRXhlY3V0ZSBndWFyZGlhbidzIGFjdHVhbCBzaGVsbCB3aXRoIGxvY2FsIG1vY2tzOiBubyBuZXR3b3JrIG9yIG5vdGlmaWNhdGlvbnMuIiIiCmltcG9ydCBqc29uCmltcG9ydCBvcwpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKaW1wb3J0IHN1YnByb2Nlc3MKaW1wb3J0IHN5cwppbXBvcnQgcHl0ZXN0CgpST09UID0gUGF0aChfX2ZpbGVfXykucmVzb2x2ZSgpLnBhcmVudHNbMV0KCgpkZWYgX2d1YXJkaWFuKHRtcF9wYXRoLCAqLCBzdGFsZSwgcmVzcG9uc2UsIGluaXRpYWw9Tm9uZSwgZGlzcGF0Y2hfb2s9VHJ1ZSk6CiAgICB3b3JrZmxvdyA9IChST09UIC8gJy5naXRodWIvd29ya2Zsb3dzL2d1YXJkaWFuLnltbCcpLnJlYWRfdGV4dChlbmNvZGluZz0idXRmLTgiKQogICAgc2NyaXB0ID0gd29ya2Zsb3cuc3BsaXQoJyAgICAgICAgcnVuOiB8XG4nLCAxKVsxXS5zcGxpdCgnXG4gICAgICAtIG5hbWU6JywgMSlbMF0KICAgIHNjcmlwdCA9ICdcbicuam9pbihsaW5lWzEwOl0gZm9yIGxpbmUgaW4gc2NyaXB0LnNwbGl0bGluZXMoKSkKICAgIGJpbmRpciA9IHRtcF9wYXRoIC8gJ2JpbicKICAgIGJpbmRpci5ta2RpcihleGlzdF9vaz1UcnVlKQogICAgIyBHdWFyZGlhbiBydW5zIG9uIFVidW50dSB3aXRoIEdOVSBkYXRlLiBNb2NrIGl0cyBjbG9jayBhcyB3ZWxsIGFzIGl0cwogICAgIyBuZXR3b3JrIHRvb2xzIHNvIGRlbGl2ZXJ5IHRyYW5zaXRpb25zIGFsc28gcnVuIGRldGVybWluaXN0aWNhbGx5IG9uIG1hY09TLgogICAgbGFzdF9jb21taXQgPSAnMjAyNi0xMC0xMFQxMDowMDowMFonIGlmIHN0YWxlIGVsc2UgJzIwMjYtMTAtMTBUMTE6NTk6MDBaJwogICAgKGJpbmRpciAvICdnaCcpLndyaXRlX3RleHQoJyMhL2Jpbi9iYXNoXG5pZiBbICIkMSIgPSBhcGkgXTsgdGhlbiBwcmludGYgIiVzXFxuIiAiJyArIGxhc3RfY29tbWl0ICsgJyI7IGVsc2UgWyAiJERJU1BBVENIX09LIiA9IDEgXTsgZmlcbicpCiAgICAoYmluZGlyIC8gJ2RhdGUnKS53cml0ZV90ZXh0KCcjIScgKyBzeXMuZXhlY3V0YWJsZSArICdcbicKICAgICAgICAnaW1wb3J0IHN5c1xuZnJvbSBkYXRldGltZSBpbXBvcnQgZGF0ZXRpbWUsIHRpbWV6b25lXG4nCiAgICAgICAgJ2FyZ3MgPSBzeXMuYXJndlsxOl1cbicKICAgICAgICAndmFsdWUgPSBhcmdzW2FyZ3MuaW5kZXgoIi1kIikgKyAxXSBpZiAiLWQiIGluIGFyZ3MgZWxzZSAiMjAyNi0xMC0xMFQxMjowMDowMFoiXG4nCiAgICAgICAgJ2R0ID0gZGF0ZXRpbWUuZnJvbXRpbWVzdGFtcChpbnQodmFsdWVbMTpdKSwgdGltZXpvbmUudXRjKSBpZiB2YWx1ZS5zdGFydHN3aXRoKCJAIikgZWxzZSBkYXRldGltZS5mcm9taXNvZm9ybWF0KHZhbHVlLnJlcGxhY2UoIloiLCAiKzAwOjAwIikpXG4nCiAgICAgICAgJ3ByaW50KGludChkdC50aW1lc3RhbXAoKSkgaWYgYXJnc1stMV0gPT0gIislcyIgZWxzZSBkdC5zdHJmdGltZShhcmdzWy0xXVsxOl0pKVxuJykKICAgIChiaW5kaXIgLyAnY3VybCcpLndyaXRlX3RleHQoJyMhL2Jpbi9iYXNoXG5wcmludGYgXCclc1xcblwnICIkQCIgPiAiJE1PQ0tfQ1VSTF9BUkdTIlxucHJpbnRmIFwnJXNcJyBcJyAnICsgcmVzcG9uc2UgKyAnXCdcbicpCiAgICBmb3IgaXRlbSBpbiBiaW5kaXIuaXRlcmRpcigpOgogICAgICAgIGl0ZW0uY2htb2QoMG83NTUpCiAgICBpZiBpbml0aWFsIGlzIG5vdCBOb25lOgogICAgICAgICh0bXBfcGF0aCAvICdzdGF0ZS5qc29uJykud3JpdGVfdGV4dChqc29uLmR1bXBzKGluaXRpYWwpKQogICAgZW52ID0gZGljdChvcy5lbnZpcm9uLCBQQVRIPXN0cihiaW5kaXIpICsgJzonICsgb3MuZW52aXJvblsnUEFUSCddLCBOVEZZX1RPS0VOPSdtb2NrJywgTlRGWV9VUkw9J2h0dHBzOi8vbnRmeS5pbnZhbGlkJywgTlRGWV9UT1BJQz0nbmV3cy1yc3MnLCBHSVRIVUJfUkVQT1NJVE9SWT0nbW9jay9yZXBvJywgU1RBTEVfTUlOPSc3NScsIFdFREdFX01JTj0nNDAnLCBSRUFMRVJUX1NFQz0nMjE2MDAnLCBESVNQQVRDSF9PSz0nMScgaWYgZGlzcGF0Y2hfb2sgZWxzZSAnMCcsIE1PQ0tfQ1VSTF9BUkdTPXN0cih0bXBfcGF0aC8nY3VybC1hcmdzLnR4dCcpKQogICAgc3VicHJvY2Vzcy5ydW4oWydiYXNoJywgJy1jJywgc2NyaXB0XSwgY3dkPXRtcF9wYXRoLCBlbnY9ZW52LCBjaGVjaz1UcnVlLCBjYXB0dXJlX291dHB1dD1UcnVlKQogICAgcmV0dXJuIGpzb24ubG9hZHMoKHRtcF9wYXRoIC8gJ3N0YXRlLmpzb24nKS5yZWFkX3RleHQoZW5jb2Rpbmc9InV0Zi04IikpCgoKQHB5dGVzdC5tYXJrLnNraXBpZihvcy5uYW1lID09ICJudCIsIHJlYXNvbj0iR3VhcmRpYW4gcnVucyBvbiBVYnVudHU7IFBPU0lYIHNoZWxsIG1vY2tzIGFyZSBleGVyY2lzZWQgYnkgaG9zdGVkIENJIikKZGVmIHRlc3RfZ3VhcmRpYW5fZmFpbGVkX2FsZXJ0X3JldHJpZXNfdW50aWxfYWNrbm93bGVkZ2VkKHRtcF9wYXRoKToKICAgIGZhaWxlZCA9IF9ndWFyZGlhbih0bXBfcGF0aCwgc3RhbGU9VHJ1ZSwgcmVzcG9uc2U9J3t9JykKICAgIGFzc2VydCBmYWlsZWQgPT0gZGljdChzdGF0dXM9J3N0YWxlJywgZGVsaXZlcmVkX3N0YXR1cz0nb2snLCBwZW5kaW5nX2RlbGl2ZXJ5PVRydWUsIGxhc3RfYWxlcnQ9MCkKICAgIHN1Y2Nlc3MgPSBfZ3VhcmRpYW4odG1wX3BhdGgsIHN0YWxlPVRydWUsIHJlc3BvbnNlPSd7ImlkIjoibW9jay1tZXNzYWdlIn0nKQogICAgYXNzZXJ0IHN1Y2Nlc3NbJ2RlbGl2ZXJlZF9zdGF0dXMnXSA9PSAnc3RhbGUnCiAgICBhc3NlcnQgc3VjY2Vzc1snbGFzdF9hbGVydCddID4gMAogICAgYXNzZXJ0IG5vdCBzdWNjZXNzWydwZW5kaW5nX2RlbGl2ZXJ5J10KCgpAcHl0ZXN0Lm1hcmsuc2tpcGlmKG9zLm5hbWUgPT0gIm50IiwgcmVhc29uPSJHdWFyZGlhbiBydW5zIG9uIFVidW50dTsgUE9TSVggc2hlbGwgbW9ja3MgYXJlIGV4ZXJjaXNlZCBieSBob3N0ZWQgQ0kiKQpkZWYgdGVzdF9ndWFyZGlhbl9mYWlsZWRfcmVjb3ZlcnlfcmV0cmllcyh0bXBfcGF0aCk6CiAgICBpbml0aWFsID0gZGljdChzdGF0dXM9J3N0YWxlJywgZGVsaXZlcmVkX3N0YXR1cz0nc3RhbGUnLCBsYXN0X2FsZXJ0PTEyMykKICAgIGZhaWxlZCA9IF9ndWFyZGlhbih0bXBfcGF0aCwgc3RhbGU9RmFsc2UsIHJlc3BvbnNlPSd7fScsIGluaXRpYWw9aW5pdGlhbCkKICAgIGFzc2VydCBmYWlsZWRbJ3N0YXR1cyddID09ICdvaycgYW5kIGZhaWxlZFsnZGVsaXZlcmVkX3N0YXR1cyddID09ICdzdGFsZScKICAgIGFzc2VydCBmYWlsZWRbJ3BlbmRpbmdfZGVsaXZlcnknXQogICAgcmVjb3ZlcmVkID0gX2d1YXJkaWFuKHRtcF9wYXRoLCBzdGFsZT1GYWxzZSwgcmVzcG9uc2U9J3siaWQiOiJtb2NrLW1lc3NhZ2UifScpCiAgICBhc3NlcnQgcmVjb3ZlcmVkWydkZWxpdmVyZWRfc3RhdHVzJ10gPT0gJ29rJwoKCmRlZiB0ZXN0X3VwZGF0ZV9mYWlsdXJlX3N0YXRlX3dyaXR0ZW5fb25seV9hZnRlcl9hcGlfYWNrKCk6CiAgICAjIFRoZSBzdGVwIGlzIGFzc2VydGVkIGFzIHNoZWxsIHRleHQ6IGl0cyBvcmRlcmluZyBjb250cmFjdCBsaXZlcyBpbiB0aGUKICAgICMgc2NyaXB0IGl0c2VsZiAoQVBJIGNhbGwgLT4gYWNrIGNoZWNrIC0+IGFja25vd2xlZGdlZCBzdGF0ZSB3cml0ZSkuCiAgICBzb3VyY2UgPSAoUk9PVCAvICcuZ2l0aHViL3dvcmtmbG93cy91cGRhdGUueW1sJykucmVhZF90ZXh0KGVuY29kaW5nPSJ1dGYtOCIpLnNwbGl0KCctIG5hbWU6IE5vdGlmeSBudGZ5IG9uIGZhaWx1cmUnLCAxKVsxXQogICAgYXNzZXJ0IHNvdXJjZS5pbmRleCgncmVzcG9uc2U9JChjdXJsIC1zIC1YIFBPU1QgIiROVEZZX1VSTCInKSA8IHNvdXJjZS5pbmRleCgnanNvbi5sb2FkKHN5cy5zdGRpbikuZ2V0KCJpZCIpJykgPCBzb3VyY2UuaW5kZXgoInByaW50ZiAnZmFpbHVyZVxcbicgPiBcIiRzdGF0dXNfZmlsZVwiIikKICAgIGFzc2VydCBzb3VyY2UuY291bnQoInByaW50ZiAnZmFpbHVyZVxcbicgPiBcIiRzdGF0dXNfZmlsZVwiIikgPT0gMQoKCkBweXRlc3QubWFyay5za2lwaWYob3MubmFtZSA9PSAnbnQnLCByZWFzb249J0hvc3RlZCBQT1NJWCBzaGVsbCBtb2NrcycpCmRlZiB0ZXN0X2d1YXJkaWFuX2Rpc3BhdGNoX2ZhaWx1cmVfZG9lc19ub3RfY2xhaW1fc3VjY2Vzcyh0bXBfcGF0aCk6CiAgICBfZ3VhcmRpYW4odG1wX3BhdGgsIHN0YWxlPVRydWUsIHJlc3BvbnNlPSd7ImlkIjoibW9jay1tZXNzYWdlIn0nLCBkaXNwYXRjaF9vaz1GYWxzZSkKICAgIGFsZXJ0ID0gKHRtcF9wYXRoIC8gJ2N1cmwtYXJncy50eHQnKS5yZWFkX3RleHQoZW5jb2Rpbmc9J3V0Zi04JykKICAgIGFzc2VydCAn6KOcIGRpc3BhdGNoIOWkseaVlycgaW4gYWxlcnQKICAgIGFzc2VydCAn5bey6KOcIGRpc3BhdGNoJyBub3QgaW4gYWxlcnQKCgpkZWYgdGVzdF9oZWFydGJlYXRfYWNrbm93bGVkZ2VtZW50X3ByZWNlZGVzX3NlbnRfc3RhdGUoKToKICAgIHNvdXJjZSA9IChST09UIC8gJy5naXRodWIvd29ya2Zsb3dzL3VwZGF0ZS55bWwnKS5yZWFkX3RleHQoZW5jb2Rpbmc9J3V0Zi04JykKICAgIGhlYXJ0YmVhdCA9IHNvdXJjZS5zcGxpdCgnLSBuYW1lOiBEYWlseSBoZWFydGJlYXQnLDEpWzFdLnNwbGl0KCctIG5hbWU6JywxKVswXQogICAgYXNzZXJ0IGhlYXJ0YmVhdC5pbmRleCgncmVzcG9uc2U9JChjdXJsIC1zIC1YIFBPU1QgIiROVEZZX1VSTCInKSA8IGhlYXJ0YmVhdC5pbmRleCgnanNvbi5sb2FkKHN5cy5zdGRpbikuZ2V0KCJpZCIpJykgPCBoZWFydGJlYXQuaW5kZXgoInByaW50ZiAnJXNcXG4nIFwiJHRvZGF5XCIgPiBcIiRoZWFydGJlYXRfZmlsZVwiIikK
+"""Execute guardian's actual shell with local mocks: no network or notifications."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _guardian(tmp_path, *, stale, response, initial=None, dispatch_ok=True):
+    workflow = (ROOT / '.github/workflows/guardian.yml').read_text(encoding="utf-8")
+    script = workflow.split('        run: |\n', 1)[1].split('\n      - name:', 1)[0]
+    script = '\n'.join(line[10:] for line in script.splitlines())
+    bindir = tmp_path / 'bin'
+    bindir.mkdir(exist_ok=True)
+    # Guardian runs on Ubuntu with GNU date. Mock its clock as well as its
+    # network tools so delivery transitions also run deterministically on macOS.
+    last_commit = '2026-10-10T10:00:00Z' if stale else '2026-10-10T11:59:00Z'
+    (bindir / 'gh').write_text('#!/bin/bash\nif [ "$1" = api ]; then printf "%s\\n" "' + last_commit + '"; else [ "$DISPATCH_OK" = 1 ]; fi\n')
+    (bindir / 'date').write_text('#!' + sys.executable + '\n'
+        'import sys\nfrom datetime import datetime, timezone\n'
+        'args = sys.argv[1:]\n'
+        'value = args[args.index("-d") + 1] if "-d" in args else "2026-10-10T12:00:00Z"\n'
+        'dt = datetime.fromtimestamp(int(value[1:]), timezone.utc) if value.startswith("@") else datetime.fromisoformat(value.replace("Z", "+00:00"))\n'
+        'print(int(dt.timestamp()) if args[-1] == "+%s" else dt.strftime(args[-1][1:]))\n')
+    (bindir / 'curl').write_text('#!/bin/bash\nprintf \'%s\\n\' "$@" > "$MOCK_CURL_ARGS"\nprintf \'%s\' \' ' + response + '\'\n')
+    for item in bindir.iterdir():
+        item.chmod(0o755)
+    if initial is not None:
+        (tmp_path / 'state.json').write_text(json.dumps(initial))
+    env = dict(os.environ, PATH=str(bindir) + ':' + os.environ['PATH'], NTFY_TOKEN='mock', NTFY_URL='https://ntfy.invalid', NTFY_TOPIC='news-rss', GITHUB_REPOSITORY='mock/repo', STALE_MIN='75', WEDGE_MIN='40', REALERT_SEC='21600', DISPATCH_OK='1' if dispatch_ok else '0', MOCK_CURL_ARGS=str(tmp_path/'curl-args.txt'))
+    subprocess.run(['bash', '-c', script], cwd=tmp_path, env=env, check=True, capture_output=True)
+    return json.loads((tmp_path / 'state.json').read_text(encoding="utf-8"))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Guardian runs on Ubuntu; POSIX shell mocks are exercised by hosted CI")
+def test_guardian_failed_alert_retries_until_acknowledged(tmp_path):
+    failed = _guardian(tmp_path, stale=True, response='{}')
+    assert failed == dict(status='stale', delivered_status='ok', pending_delivery=True, last_alert=0)
+    success = _guardian(tmp_path, stale=True, response='{"id":"mock-message"}')
+    assert success['delivered_status'] == 'stale'
+    assert success['last_alert'] > 0
+    assert not success['pending_delivery']
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Guardian runs on Ubuntu; POSIX shell mocks are exercised by hosted CI")
+def test_guardian_failed_recovery_retries(tmp_path):
+    initial = dict(status='stale', delivered_status='stale', last_alert=123)
+    failed = _guardian(tmp_path, stale=False, response='{}', initial=initial)
+    assert failed['status'] == 'ok' and failed['delivered_status'] == 'stale'
+    assert failed['pending_delivery']
+    recovered = _guardian(tmp_path, stale=False, response='{"id":"mock-message"}')
+    assert recovered['delivered_status'] == 'ok'
+
+
+def test_update_failure_state_written_only_after_api_ack():
+    # The step is asserted as shell text: its ordering contract lives in the
+    # script itself (API call -> ack check -> acknowledged state write).
+    source = (ROOT / '.github/workflows/update.yml').read_text(encoding="utf-8").split('- name: Notify ntfy on failure', 1)[1]
+    assert source.index('response=$(curl -s -X POST "$NTFY_URL"') < source.index('json.load(sys.stdin).get("id")') < source.index("printf 'failure\\n' > \"$status_file\"")
+    assert source.count("printf 'failure\\n' > \"$status_file\"") == 1
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='Hosted POSIX shell mocks')
+def test_guardian_dispatch_failure_does_not_claim_success(tmp_path):
+    _guardian(tmp_path, stale=True, response='{"id":"mock-message"}', dispatch_ok=False)
+    alert = (tmp_path / 'curl-args.txt').read_text(encoding='utf-8')
+    assert '補 dispatch 失敗' in alert
+    assert '已補 dispatch' not in alert
+
+
+def test_heartbeat_acknowledgement_precedes_sent_state():
+    source = (ROOT / '.github/workflows/update.yml').read_text(encoding='utf-8')
+    heartbeat = source.split('- name: Daily heartbeat',1)[1].split('- name:',1)[0]
+    assert heartbeat.index('response=$(curl -s -X POST "$NTFY_URL"') < heartbeat.index('json.load(sys.stdin).get("id")') < heartbeat.index("printf '%s\\n' \"$today\" > \"$heartbeat_file\"")
