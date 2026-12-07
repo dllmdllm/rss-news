@@ -1,10 +1,11 @@
-"""Detect breaking clusters and send Telegram alerts.
+"""Detect breaking clusters and send ntfy alerts.
 
 A cluster is "breaking" when ≥3 different sources cover the same story
 within a 2-hour window.  State is persisted so repeated builds don't
 re-alert for the same cluster.
 """
 import asyncio
+import html
 import json
 import os
 import re
@@ -15,8 +16,9 @@ import aiohttp
 from src.article_evidence import source_outlet
 from src.event_dates import event_identity
 
-TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
-TELEGRAM_CHAT_ID   = os.getenv("TELEGRAM_CHAT_ID", "")
+NTFY_URL   = os.getenv("NTFY_URL", "https://oracle-vpn.tailed0df.ts.net:8447").rstrip("/")
+NTFY_TOKEN = os.getenv("NTFY_TOKEN", "")
+NTFY_TOPIC = os.getenv("NTFY_TOPIC", "news-rss")
 WORKER_URL         = os.getenv("WORKER_URL", "")
 NOTIFY_SECRET      = os.getenv("NOTIFY_SECRET", "")
 SITE_BASE          = "https://dllmdllm.github.io/rss-news"
@@ -124,46 +126,66 @@ async def _send_worker_push(session: aiohttp.ClientSession, headline: str, artic
         print(f"[breaking] Worker push failed: {exc!r}")
 
 
-async def _send_telegram(session: aiohttp.ClientSession, text: str, photo_url: str = "") -> int:
-    """sendPhoto（caption）when photo_url is given, else plain sendMessage.
+_LINK_RE = re.compile(r'<a\s+[^>]*href="([^"]+)"[^>]*>(.*?)</a>', re.IGNORECASE | re.DOTALL)
+_TAG_RE  = re.compile(r"<[^>]+>")
+_URL_RE  = re.compile(r"https?://[^\s)]+")
 
-    sendPhoto's caption caps at 1024 chars — callers must keep text short
-    (breaking alerts and the daily brief's headline+bullets both do). If
-    Telegram rejects the photo (dead URL, unsupported format) fall back to
-    sendMessage so a bad thumbnail never silently drops the notification.
+
+def _html_to_text(text: str) -> str:
+    """Convert the formatters' Telegram-style HTML to ntfy plain text.
+
+    ``<a href="URL">label</a>`` becomes ``label (URL)`` so the link stays
+    tappable in the ntfy app; every other tag is stripped and HTML
+    entities are unescaped. Centralised here so all four alert modules
+    keep producing the same markup they always have.
     """
-    if photo_url:
-        url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendPhoto"
-        async with session.post(
-            url,
-            json={"chat_id": TELEGRAM_CHAT_ID, "photo": photo_url, "caption": text, "parse_mode": "HTML"},
-            timeout=aiohttp.ClientTimeout(total=20),
-        ) as resp:
-            acknowledgement = await resp.json(content_type=None) if 200 <= resp.status < 300 else {}
-            if 200 <= resp.status < 300 and acknowledgement.get('ok') is True:
-                return resp.status
-            print(f"[telegram] sendPhoto failed ({resp.status}), falling back to sendMessage")
+    text = _LINK_RE.sub(lambda m: f"{m.group(2)} ({m.group(1)})", text)
+    text = _TAG_RE.sub("", text)
+    return html.unescape(text)
 
-    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+
+async def _send_ntfy(session: aiohttp.ClientSession, text: str, photo_url: str = "",
+                     priority: int = 3) -> int:
+    """Publish one message to the ntfy topic as JSON; returns the HTTP status.
+
+    A 2xx response only counts as delivered when ntfy returns the stored
+    message object (with an ``id``) — anything else raises, mirroring the
+    old Telegram ``ok`` acknowledgement check. ``photo_url`` becomes the
+    ntfy ``attach`` field (external URL, previewed inline by the apps),
+    and the first URL in the text becomes the notification ``click``
+    target. Callers gate on NTFY_TOKEN being configured, same as they
+    used to gate on the Telegram token.
+    """
+    message = _html_to_text(text)
+    payload: dict = {"topic": NTFY_TOPIC, "message": message, "priority": priority}
+    if photo_url:
+        payload["attach"] = photo_url
+    url_match = _URL_RE.search(message)
+    if url_match:
+        payload["click"] = url_match.group(0)
     async with session.post(
-        url,
-        json={"chat_id": TELEGRAM_CHAT_ID, "text": text, "parse_mode": "HTML"},
-        timeout=aiohttp.ClientTimeout(total=15),
+        NTFY_URL,
+        headers={"Authorization": f"Bearer {NTFY_TOKEN}",
+                 "Content-Type": "application/json"},
+        json=payload,
+        timeout=aiohttp.ClientTimeout(total=20),
     ) as resp:
         if 200 <= resp.status < 300:
             acknowledgement = await resp.json(content_type=None)
-            if acknowledgement.get('ok') is not True:
-                raise RuntimeError('Telegram did not acknowledge delivery')
+            if not acknowledgement.get("id"):
+                raise RuntimeError("ntfy did not acknowledge delivery")
         return resp.status
 
 
 def _format_alert_text(b: dict) -> str:
     """🔴 標題 + AI 摘要 bullets + 來源。摘要每點 ≤10 字（analyse prompt 保證），
-    最多 5 點，遠低於 sendPhoto caption 嘅 1024 字上限。冇摘要（分析超時）
-    就淨返標題＋來源，唔會 block 通知。"""
-    # Telegram HTML parse_mode 支援 &quot; 呢個 named entity——之前冇
-    # escape 雙引號，url 入面一個 literal " 會提早結束 <a href="..."> 個
-    # attribute，拆散成個 message（2026-07-21 audit finding）。
+    最多 5 點。冇摘要（分析超時）就淨返標題＋來源，唔會 block 通知。
+    輸出係 Telegram 年代沿用落嚟嘅 HTML markup——_send_ntfy 會喺發送前
+    集中轉返純文字，呢度唔使改格式。"""
+    # HTML parse_mode 年代嘅 escape 規則：冇 escape 雙引號嘅話，url 入面
+    # 一個 literal " 會提早結束 <a href="..."> 個 attribute，拆散成個
+    # message（2026-07-21 audit finding）；_html_to_text 靠呢個格式嚟
+    # 還原連結，所以保留。
     esc = lambda s: str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
     lines = [f"🔴 <b>突發</b>：{esc(b['headline'])}"]
     points = [p.strip() for p in re.split(r"[\n・•]+", b.get("summary") or "") if p.strip()]
@@ -176,10 +198,10 @@ def _format_alert_text(b: dict) -> str:
 
 
 async def send_breaking_alerts(articles: list) -> None:
-    """Alert Telegram for newly-detected breaking clusters."""
+    """Alert ntfy for newly-detected breaking clusters."""
     state = _load_state()
 
-    if not TELEGRAM_BOT_TOKEN:
+    if not NTFY_TOKEN:
         _save_state(state)   # ensure the file always exists
         return
 
@@ -196,13 +218,14 @@ async def send_breaking_alerts(articles: list) -> None:
             for b in new_ones:
                 text = _format_alert_text(b)
                 try:
-                    status = await _send_telegram(session, text, photo_url=b.get("thumbnail", ""))
+                    status = await _send_ntfy(session, text, photo_url=b.get("thumbnail", ""),
+                                               priority=5)
                     if 200 <= status < 300:
                         alerted[b["cid"]] = b["date"]
                         print(f"[breaking] Alerted: {b['headline'][:50]}")
                         await _send_worker_push(session, b["headline"], b["article_id"])
                     else:
-                        print(f"[breaking] Telegram returned {status}")
+                        print(f"[breaking] ntfy returned {status}")
                 except Exception as exc:
                     print(f"[breaking] Send failed: {exc!r}")
 

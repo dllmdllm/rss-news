@@ -1,6 +1,6 @@
 """Fast keyword tripwire for the 3 highest-velocity sources (星島頭條,
 am730, TVB 新聞) — title/RSS-only, no full-text scrape, no AI analysis,
-so a keyword hit can reach Telegram in ~5 minutes instead of waiting for
+so a keyword hit can reach ntfy in ~5 minutes instead of waiting for
 the next full ~20-minute build.py cycle.
 
 Runs as its own GitHub Actions workflow (fast-watch.yml) on GitHub-hosted
@@ -27,7 +27,7 @@ from pathlib import Path
 import aiohttp
 from src.public_http import public_connector
 
-from src.breaking_alert import TELEGRAM_BOT_TOKEN, _send_telegram
+from src.breaking_alert import NTFY_TOKEN, _send_ntfy
 from src.feeds import HTTP_HEADERS, RSS_FEEDS
 from src.fetch import _fetch_one
 from src.keyword_alert import KEYWORD_CONTEXT, WATCH_KEYWORDS
@@ -217,8 +217,8 @@ async def main() -> None:
     if is_quiet_hours(_utc_now()):
         print("[fast-watch] skipped — quiet hours 00:00–07:00 HKT")
         return
-    if not TELEGRAM_BOT_TOKEN:
-        print("[fast-watch] skipped — no TELEGRAM_BOT_TOKEN")
+    if not NTFY_TOKEN:
+        print("[fast-watch] skipped — no NTFY_TOKEN")
         return
     if not WATCH_KEYWORDS and not TRENDING_KEYWORDS:
         print("[fast-watch] skipped — WATCH_KEYWORDS and TRENDING_KEYWORDS both empty")
@@ -270,8 +270,9 @@ async def main() -> None:
                 if _keyword_in_cooldown(keyword, cooldown, now, minutes):
                     continue
                 try:
-                    status = await _send_telegram(
-                        session, _format_text(article, keyword, is_trending), photo_url=article.get("thumbnail") or ""
+                    status = await _send_ntfy(
+                        session, _format_text(article, keyword, is_trending), photo_url=article.get("thumbnail") or "",
+                        priority=4,
                     )
                     if 200 <= status < 300:
                         sent += 1
@@ -283,7 +284,7 @@ async def main() -> None:
                         cooldown[keyword] = now.isoformat()
                         print(f"[fast-watch] Alerted ({keyword}): {article.get('title', '')[:50]}")
                     else:
-                        print(f"[fast-watch] Telegram returned {status}")
+                        print(f"[fast-watch] ntfy returned {status}")
                 except Exception as exc:
                     print(f"[fast-watch] Send failed: {exc!r}")
 

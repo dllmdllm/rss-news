@@ -353,12 +353,12 @@ def test_format_alert_text_omits_link_when_no_url():
 
 def test_send_keyword_alerts_noop_without_keywords(monkeypatch, tmp_path):
     monkeypatch.setattr(KA, "WATCH_KEYWORDS", [])
-    monkeypatch.setattr(KA, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(KA, "NTFY_TOKEN", "token")
     monkeypatch.setattr(KA, "STATE_PATH", tmp_path / "keyword_alerts.json")
 
     async def fail_send(*a, **kw):
-        raise AssertionError("should not call telegram")
-    monkeypatch.setattr(KA, "_send_telegram", fail_send)
+        raise AssertionError("should not call ntfy")
+    monkeypatch.setattr(KA, "_send_ntfy", fail_send)
 
     asyncio.run(KA.send_keyword_alerts([_article(title="樓市")]))
     assert (tmp_path / "keyword_alerts.json").exists()
@@ -366,14 +366,14 @@ def test_send_keyword_alerts_noop_without_keywords(monkeypatch, tmp_path):
 
 def test_send_keyword_alerts_dedupes_across_calls(monkeypatch, tmp_path):
     monkeypatch.setattr(KA, "WATCH_KEYWORDS", ["樓市"])
-    monkeypatch.setattr(KA, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(KA, "NTFY_TOKEN", "token")
     monkeypatch.setattr(KA, "STATE_PATH", tmp_path / "keyword_alerts.json")
     calls = {"n": 0}
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         calls["n"] += 1
         return 200
-    monkeypatch.setattr(KA, "_send_telegram", fake_send)
+    monkeypatch.setattr(KA, "_send_ntfy", fake_send)
 
     daytime = datetime.now(timezone.utc).replace(hour=12)  # HKT 20:00, outside quiet hours
     # 而家 send_keyword_alerts 嘅 now 會傳埋落 detect_keyword_matches 做
@@ -394,15 +394,15 @@ def test_send_keyword_alerts_tracks_cluster_across_builds(monkeypatch, tmp_path)
     # 同一個 cluster 有第二篇新文章加入（唔同 id，同一 cluster_id）——
     # 唔應該再 alert，因為個 cluster 已經記錄咗喺 alerted_clusters。
     monkeypatch.setattr(KA, "WATCH_KEYWORDS", ["交通意外"])
-    monkeypatch.setattr(KA, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(KA, "NTFY_TOKEN", "token")
     state_path = tmp_path / "keyword_alerts.json"
     monkeypatch.setattr(KA, "STATE_PATH", state_path)
     calls = {"n": 0}
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         calls["n"] += 1
         return 200
-    monkeypatch.setattr(KA, "_send_telegram", fake_send)
+    monkeypatch.setattr(KA, "_send_ntfy", fake_send)
 
     daytime = datetime.now(timezone.utc).replace(hour=12)
     first = [_article(id="a1", title="交通意外首報", cluster_id="c1", date=daytime.isoformat())]
@@ -446,14 +446,14 @@ def test_send_keyword_alerts_applies_cooldown_within_same_batch_across_clusters(
     # check + send 完即時更新，唔可以淨係喺 loop 之前一次過計 eligible
     # list，否則同一個 run 入面唔同 cluster 撞正同一個 keyword 會齊齊送晒。
     monkeypatch.setattr(KA, "WATCH_KEYWORDS", ["六合彩"])
-    monkeypatch.setattr(KA, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(KA, "NTFY_TOKEN", "token")
     monkeypatch.setattr(KA, "STATE_PATH", tmp_path / "keyword_alerts.json")
     calls = {"n": 0}
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         calls["n"] += 1
         return 200
-    monkeypatch.setattr(KA, "_send_telegram", fake_send)
+    monkeypatch.setattr(KA, "_send_ntfy", fake_send)
 
     daytime = datetime.now(timezone.utc).replace(hour=12)
     articles = [
@@ -466,14 +466,14 @@ def test_send_keyword_alerts_applies_cooldown_within_same_batch_across_clusters(
 
 def test_send_keyword_alerts_keyword_cooldown_persists_across_builds(monkeypatch, tmp_path):
     monkeypatch.setattr(KA, "WATCH_KEYWORDS", ["六合彩"])
-    monkeypatch.setattr(KA, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(KA, "NTFY_TOKEN", "token")
     monkeypatch.setattr(KA, "STATE_PATH", tmp_path / "keyword_alerts.json")
     calls = {"n": 0}
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         calls["n"] += 1
         return 200
-    monkeypatch.setattr(KA, "_send_telegram", fake_send)
+    monkeypatch.setattr(KA, "_send_ntfy", fake_send)
 
     daytime = datetime.now(timezone.utc).replace(hour=12)
     first = [_article(id="a1", title="六合彩一億元頭獎", cluster_id="c1", date=daytime.isoformat())]
@@ -522,12 +522,12 @@ def test_detect_keyword_matches_caps_trending_matches_separately(monkeypatch):
 
 def test_send_keyword_alerts_skips_during_quiet_hours(monkeypatch, tmp_path):
     monkeypatch.setattr(KA, "WATCH_KEYWORDS", ["樓市"])
-    monkeypatch.setattr(KA, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(KA, "NTFY_TOKEN", "token")
     monkeypatch.setattr(KA, "STATE_PATH", tmp_path / "keyword_alerts.json")
 
     async def fail_send(*a, **kw):
-        raise AssertionError("should not call telegram during quiet hours")
-    monkeypatch.setattr(KA, "_send_telegram", fail_send)
+        raise AssertionError("should not call ntfy during quiet hours")
+    monkeypatch.setattr(KA, "_send_ntfy", fail_send)
 
     night = datetime.now(timezone.utc).replace(hour=18)  # HKT 02:00
     articles = [_article(id="hit1", title="樓市成交急升")]
@@ -578,14 +578,14 @@ def test_detect_keyword_matches_dedupes_keyword_appearing_in_both_lists(monkeypa
 def test_send_keyword_alerts_sends_when_only_trending_keywords_present(monkeypatch, tmp_path):
     monkeypatch.setattr(KA, "WATCH_KEYWORDS", [])
     monkeypatch.setattr(KA, "load_trending_keywords", lambda: ["陳嘉信"])
-    monkeypatch.setattr(KA, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(KA, "NTFY_TOKEN", "token")
     monkeypatch.setattr(KA, "STATE_PATH", tmp_path / "keyword_alerts.json")
     calls = {"n": 0}
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         calls["n"] += 1
         return 200
-    monkeypatch.setattr(KA, "_send_telegram", fake_send)
+    monkeypatch.setattr(KA, "_send_ntfy", fake_send)
 
     daytime = datetime.now(timezone.utc).replace(hour=12)
     articles = [_article(id="trend", title="陳嘉信案上訴得直", date=daytime.isoformat())]

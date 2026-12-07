@@ -581,13 +581,11 @@ def test_main_dry_run_writes_expected_artifacts(tmp_path, monkeypatch):
     import src.panel_digest as panel_digest
     import src.entity_digest as entity_digest
     import src.breaking_alert as breaking_alert
-    import src.daily_brief as daily_brief
     import src.keyword_alert as keyword_alert
     import src.translate_content as translate_content
     monkeypatch.setattr(panel_digest, "CACHE_PATH", data_dir / "panel_digests.json")
     monkeypatch.setattr(entity_digest, "OUTPUT_PATH", data_dir / "entities.json")
     monkeypatch.setattr(breaking_alert, "STATE_PATH", data_dir / "breaking_alerts.json")
-    monkeypatch.setattr(daily_brief, "OUTPUT_PATH", data_dir / "daily_brief.json")
     monkeypatch.setattr(keyword_alert, "STATE_PATH", data_dir / "keyword_alerts.json")
     # sync_watch_keywords_from_vault() reads/writes real machine-specific
     # paths (the Obsidian vault + config/watch_keywords.txt) — same class of
@@ -597,36 +595,34 @@ def test_main_dry_run_writes_expected_artifacts(tmp_path, monkeypatch):
     # translate_content.CACHE_PATH is the same class of bug as the paths
     # above and was previously missed (2026-07-21 audit finding).
     monkeypatch.setattr(translate_content, "CACHE_PATH", data_dir / "translated_content.json")
-    # A real .env with a real TELEGRAM_BOT_TOKEN exists on this machine —
-    # `from src.breaking_alert import TELEGRAM_BOT_TOKEN` in keyword_alert.py
+    # A real .env with a real NTFY_TOKEN exists on this machine —
+    # `from src.breaking_alert import NTFY_TOKEN` in keyword_alert.py
     # is a separate binding (not a live reference), so both modules must be
     # patched independently or a fixture with a real keyword/cluster match
-    # would POST a real message to the production Telegram channel
+    # would POST a real message to the production ntfy topic
     # (2026-07-21 audit finding).
-    monkeypatch.setattr(breaking_alert, "TELEGRAM_BOT_TOKEN", "")
-    monkeypatch.setattr(keyword_alert, "TELEGRAM_BOT_TOKEN", "")
+    monkeypatch.setattr(breaking_alert, "NTFY_TOKEN", "")
+    monkeypatch.setattr(keyword_alert, "NTFY_TOKEN", "")
     # source_health has the same module-level absolute STATE_PATH + its own
-    # TELEGRAM_BOT_TOKEN binding as the modules above — sandbox both or a dry
+    # NTFY_TOKEN binding as the modules above — sandbox both or a dry
     # run rewrites the real docs/data/source_health.json and can POST a
     # "來源斷更" alert to the production channel.
     import src.source_health as source_health
     monkeypatch.setattr(source_health, "STATE_PATH", data_dir / "source_health.json")
-    monkeypatch.setattr(source_health, "TELEGRAM_BOT_TOKEN", "")
+    monkeypatch.setattr(source_health, "NTFY_TOKEN", "")
 
-    # daily_brief 會 call MiniMax + 推 Telegram（本機 .env 有齊 key）——dry run
-    # 一定要 stub 走，唔係測試會嘥錢兼真係出 message。
-    async def fake_daily_brief(_articles):
+    # media QA 會真打網絡兼可能推 ntfy——dry run 一定要 stub 走，
+    # 唔係測試會嘥錢兼真係出 message。
+    async def fake_skipped_stage(_articles):
         return None
 
-    monkeypatch.setattr(build, "generate_daily_brief", fake_daily_brief)
-    monkeypatch.setattr(build, "run_media_qa", fake_daily_brief)
+    monkeypatch.setattr(build, "run_media_qa", fake_skipped_stage)
     async def fake_media_notification():
         return []
     monkeypatch.setattr(build, "notify_media_qa", fake_media_notification)
 
     # sync_trending_keywords() 會真.打 Google Trends RSS endpoint——dry run
-    # 唔應該喺跑 test 嗰陣觸發真實網絡請求（同上面 daily_brief/telegram
-    # 嘅道理一樣）。
+    # 唔應該喺跑 test 嗰陣觸發真實網絡請求（同上面 ntfy 嘅道理一樣）。
     async def fake_sync_trending_keywords():
         return []
     monkeypatch.setattr(build, "sync_trending_keywords", fake_sync_trending_keywords)
@@ -679,7 +675,7 @@ def _isolate_core(monkeypatch, tmp_path):
         pass
     for name in ['sync_trending_keywords', 'retranslate_english_titles', 'translate_english_content',
                  'generate_panel_digests', 'compute_embeddings', 'send_breaking_alerts',
-                 'send_keyword_alerts', 'check_source_health', 'generate_daily_brief', 'generate_entity_digests', 'run_media_qa', 'notify_media_qa']:
+                 'send_keyword_alerts', 'check_source_health', 'generate_entity_digests', 'run_media_qa', 'notify_media_qa']:
         monkeypatch.setattr(build, name, noop)
     async def fetch():
         return [_article('partial', '<p>完整內文</p>')], {'Test source': {'category':'Test', 'count':1}}

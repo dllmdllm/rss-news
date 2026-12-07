@@ -22,8 +22,7 @@ jobs:
         shell: bash
     env:
       MINIMAX_API_KEY: ''
-      TELEGRAM_BOT_TOKEN: ''
-      TELEGRAM_CHAT_ID: ''
+      NTFY_TOKEN: ''
       WORKER_URL: ''
       NOTIFY_SECRET: ''
       PYTHONIOENCODING: utf-8

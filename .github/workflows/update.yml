@@ -96,8 +96,7 @@ jobs:
         run: python -m pytest tests --ignore=tests/test_data_quality.py --ignore=tests/test_browser_smoke.py --ignore=tests/test_reader_mobile.py --ignore=tests/test_event_browser.py --ignore=tests/test_evidence_browser.py -q -rs
         env:
           MINIMAX_API_KEY: ''
-          TELEGRAM_BOT_TOKEN: ''
-          TELEGRAM_CHAT_ID: ''
+          NTFY_TOKEN: ''
           WORKER_URL: ''
           NOTIFY_SECRET: ''
 
@@ -118,8 +117,7 @@ jobs:
             || echo "::warning::prior-publication verification failed - continuing to fetch anyway (gate downgraded 2026-11-09)"
         env:
           MINIMAX_API_KEY: ''
-          TELEGRAM_BOT_TOKEN: ''
-          TELEGRAM_CHAT_ID: ''
+          NTFY_TOKEN: ''
           WORKER_URL: ''
           NOTIFY_SECRET: ''
 
@@ -153,8 +151,9 @@ jobs:
         env:
           MINIMAX_API_KEY:      ${{ secrets.MINIMAX_API_KEY }}
           MINIMAX_MODEL:        ${{ secrets.MINIMAX_MODEL }}
-          TELEGRAM_BOT_TOKEN:   ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID:     ${{ secrets.TELEGRAM_CHAT_ID }}
+          NTFY_URL:             "https://oracle-vpn.tailed0df.ts.net:8447"
+          NTFY_TOKEN:           ${{ secrets.NTFY_TOKEN }}
+          NTFY_TOPIC:           "news-rss"
 
       - name: Validate generated site before publication
         # Keep the previous publication on any failed integrity/evidence gate.
@@ -165,8 +164,7 @@ jobs:
           python -m pytest tests/test_data_quality.py -q
         env:
           MINIMAX_API_KEY: ''
-          TELEGRAM_BOT_TOKEN: ''
-          TELEGRAM_CHAT_ID: ''
+          NTFY_TOKEN: ''
 
       - name: Commit & push if changed
         id: publication
@@ -201,9 +199,6 @@ jobs:
           stage_outputs() {
             git add docs/data/articles.json docs/data/articles_index.json docs/data/analyses.json docs/data/feed.xml docs/data/feed_http_cache.json docs/data/content docs/data/graph.json docs/data/upcoming.json docs/data/panel_digests.json docs/data/embeddings.bin docs/data/embeddings_meta.json docs/data/similar.json docs/data/entities.json docs/data/build_status.json || return 1
             git add docs/data/breaking_alerts.json 2>/dev/null || true
-            # daily_brief.json 唔 stage 嘅話會永遠 untracked：下個 checkout 清走佢，
-            # 日期 gate 失效，每 20 分鐘重新生成兼重發 Telegram。
-            git add docs/data/daily_brief.json 2>/dev/null || true
             # translated_content.json 同上——唔 stage 就每 build 重新翻譯 19 篇
             # 英文文章（每 20 分鐘白燒一輪 API tokens）。
             git add docs/data/translated_content.json 2>/dev/null || true
@@ -292,8 +287,7 @@ jobs:
             || echo "::warning::public Pages verification did not confirm the new revision yet (warn-only since 2026-11-09)"
         env:
           MINIMAX_API_KEY: ''
-          TELEGRAM_BOT_TOKEN: ''
-          TELEGRAM_CHAT_ID: ''
+          NTFY_TOKEN: ''
           WORKER_URL: ''
           NOTIFY_SECRET: ''
 
@@ -320,7 +314,7 @@ jobs:
 
       - name: Daily heartbeat
         # Silence is ambiguous: "no failure notify" can mean "all green" OR
-        # "watchdog crashed and nothing ran at all". Send one Telegram ping
+        # "watchdog crashed and nothing ran at all". Send one ntfy ping
         # per UTC day on the first successful run so absence of a heartbeat
         # is a positive signal that something's broken upstream of the
         # workflow (runner offline, GitHub Actions down, repo deleted).
@@ -344,8 +338,9 @@ jobs:
         # checkout clean must never wipe dedup state).
         if: success()
         env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: "1122095129"
+          NTFY_URL: "https://oracle-vpn.tailed0df.ts.net:8447"
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          NTFY_TOPIC: "news-rss"
         run: |
           state_dir="$HOME/rss-news-state"
           mkdir -p "$state_dir"
@@ -364,20 +359,21 @@ jobs:
             exit 0
           fi
           ts=$(date -u +%H:%M)
-          body=$(python -c 'import json, sys; print(json.dumps({"chat_id": sys.argv[1], "text": sys.argv[2]}))' "$TELEGRAM_CHAT_ID" "OK rss-news heartbeat $today ${ts}Z")
-          response=$(curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
-          if printf '%s' "$response" | python -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("ok") is True else 1)' 2>/dev/null; then
+          body=$(python -c 'import json, sys; print(json.dumps({"topic": sys.argv[1], "title": "rss-news heartbeat", "message": sys.argv[2], "priority": 3}))' "$NTFY_TOPIC" "OK rss-news heartbeat $today ${ts}Z")
+          response=$(curl -s -X POST "$NTFY_URL" -H "Authorization: Bearer $NTFY_TOKEN" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
+          if printf '%s' "$response" | python -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("id") else 1)' 2>/dev/null; then
             printf '%s\n' "$today" > "$heartbeat_file"
             echo "heartbeat sent"
           else
             echo "heartbeat failed: $response"
           fi
 
-      - name: Notify Telegram on failure
+      - name: Notify ntfy on failure
         if: failure()
         env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: "1122095129"
+          NTFY_URL: "https://oracle-vpn.tailed0df.ts.net:8447"
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          NTFY_TOPIC: "news-rss"
         run: |
           # Only alert on the green->red transition. An 80-message failure
           # storm (observed 2026-06-11) is noise that gets muted; the guardian
@@ -396,7 +392,7 @@ jobs:
           mkdir -p "$state_dir"
           status_file="$state_dir/rss_news_build_status.txt"
           # status_file records acknowledged delivery; observation and
-          # pending delivery remain separate so a failed Telegram request
+          # pending delivery remain separate so a failed ntfy request
           # can retry.
           printf 'failure\n' > "$status_file.observed"
           prev_status=""
@@ -410,12 +406,12 @@ jobs:
           printf 'failure\n' > "$status_file.pending"
           run_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           text=$(printf '\u274c rss-news build failed\nrun #%s on %s\n%s' "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME" "$run_url")
-          body=$(python -c 'import json, sys; print(json.dumps({"chat_id": sys.argv[1], "text": sys.argv[2]}))' "$TELEGRAM_CHAT_ID" "$text")
-          response=$(curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
-          if printf '%s' "$response" | python -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("ok") is True else 1)' 2>/dev/null; then
+          body=$(python -c 'import json, sys; print(json.dumps({"topic": sys.argv[1], "title": "rss-news build failed", "message": sys.argv[2], "priority": 4}))' "$NTFY_TOPIC" "$text")
+          response=$(curl -s -X POST "$NTFY_URL" -H "Authorization: Bearer $NTFY_TOKEN" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
+          if printf '%s' "$response" | python -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("id") else 1)' 2>/dev/null; then
             printf 'failure\n' > "$status_file"
             rm -f "$status_file.pending"
-            echo "telegram notify sent"
+            echo "ntfy notify sent"
           else
-            echo "telegram notify failed: $response"
+            echo "ntfy notify failed: $response"
           fi

@@ -30,16 +30,16 @@ def _guardian(tmp_path, *, stale, response, initial=None, dispatch_ok=True):
         item.chmod(0o755)
     if initial is not None:
         (tmp_path / 'state.json').write_text(json.dumps(initial))
-    env = dict(os.environ, PATH=str(bindir) + ':' + os.environ['PATH'], TG_TOKEN='mock', TG_CHAT='mock', GITHUB_REPOSITORY='mock/repo', STALE_MIN='75', WEDGE_MIN='40', REALERT_SEC='21600', DISPATCH_OK='1' if dispatch_ok else '0', MOCK_CURL_ARGS=str(tmp_path/'curl-args.txt'))
+    env = dict(os.environ, PATH=str(bindir) + ':' + os.environ['PATH'], NTFY_TOKEN='mock', NTFY_URL='https://ntfy.invalid', NTFY_TOPIC='news-rss', GITHUB_REPOSITORY='mock/repo', STALE_MIN='75', WEDGE_MIN='40', REALERT_SEC='21600', DISPATCH_OK='1' if dispatch_ok else '0', MOCK_CURL_ARGS=str(tmp_path/'curl-args.txt'))
     subprocess.run(['bash', '-c', script], cwd=tmp_path, env=env, check=True, capture_output=True)
     return json.loads((tmp_path / 'state.json').read_text(encoding="utf-8"))
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Guardian runs on Ubuntu; POSIX shell mocks are exercised by hosted CI")
 def test_guardian_failed_alert_retries_until_acknowledged(tmp_path):
-    failed = _guardian(tmp_path, stale=True, response='{"ok":false}')
+    failed = _guardian(tmp_path, stale=True, response='{}')
     assert failed == dict(status='stale', delivered_status='ok', pending_delivery=True, last_alert=0)
-    success = _guardian(tmp_path, stale=True, response='{"ok":true}')
+    success = _guardian(tmp_path, stale=True, response='{"id":"mock-message"}')
     assert success['delivered_status'] == 'stale'
     assert success['last_alert'] > 0
     assert not success['pending_delivery']
@@ -48,24 +48,24 @@ def test_guardian_failed_alert_retries_until_acknowledged(tmp_path):
 @pytest.mark.skipif(os.name == "nt", reason="Guardian runs on Ubuntu; POSIX shell mocks are exercised by hosted CI")
 def test_guardian_failed_recovery_retries(tmp_path):
     initial = dict(status='stale', delivered_status='stale', last_alert=123)
-    failed = _guardian(tmp_path, stale=False, response='{"ok":false}', initial=initial)
+    failed = _guardian(tmp_path, stale=False, response='{}', initial=initial)
     assert failed['status'] == 'ok' and failed['delivered_status'] == 'stale'
     assert failed['pending_delivery']
-    recovered = _guardian(tmp_path, stale=False, response='{"ok":true}')
+    recovered = _guardian(tmp_path, stale=False, response='{"id":"mock-message"}')
     assert recovered['delivered_status'] == 'ok'
 
 
 def test_update_failure_state_written_only_after_api_ack():
     # The step is asserted as shell text: its ordering contract lives in the
-    # script itself (API call -> ok check -> acknowledged state write).
-    source = (ROOT / '.github/workflows/update.yml').read_text(encoding="utf-8").split('- name: Notify Telegram on failure', 1)[1]
-    assert source.index('response=$(curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage"') < source.index('json.load(sys.stdin).get("ok") is True') < source.index("printf 'failure\\n' > \"$status_file\"")
+    # script itself (API call -> ack check -> acknowledged state write).
+    source = (ROOT / '.github/workflows/update.yml').read_text(encoding="utf-8").split('- name: Notify ntfy on failure', 1)[1]
+    assert source.index('response=$(curl -s -X POST "$NTFY_URL"') < source.index('json.load(sys.stdin).get("id")') < source.index("printf 'failure\\n' > \"$status_file\"")
     assert source.count("printf 'failure\\n' > \"$status_file\"") == 1
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='Hosted POSIX shell mocks')
 def test_guardian_dispatch_failure_does_not_claim_success(tmp_path):
-    _guardian(tmp_path, stale=True, response='{"ok":true}', dispatch_ok=False)
+    _guardian(tmp_path, stale=True, response='{"id":"mock-message"}', dispatch_ok=False)
     alert = (tmp_path / 'curl-args.txt').read_text(encoding='utf-8')
     assert '補 dispatch 失敗' in alert
     assert '已補 dispatch' not in alert
@@ -74,4 +74,4 @@ def test_guardian_dispatch_failure_does_not_claim_success(tmp_path):
 def test_heartbeat_acknowledgement_precedes_sent_state():
     source = (ROOT / '.github/workflows/update.yml').read_text(encoding='utf-8')
     heartbeat = source.split('- name: Daily heartbeat',1)[1].split('- name:',1)[0]
-    assert heartbeat.index('response=$(curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage"') < heartbeat.index('json.load(sys.stdin).get("ok") is True') < heartbeat.index("printf '%s\\n' \"$today\" > \"$heartbeat_file\"")
+    assert heartbeat.index('response=$(curl -s -X POST "$NTFY_URL"') < heartbeat.index('json.load(sys.stdin).get("id")') < heartbeat.index("printf '%s\\n' \"$today\" > \"$heartbeat_file\"")

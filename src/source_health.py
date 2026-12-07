@@ -24,7 +24,7 @@ from pathlib import Path
 
 import aiohttp
 
-from src.breaking_alert import TELEGRAM_BOT_TOKEN, _send_telegram
+from src.breaking_alert import NTFY_TOKEN, _send_ntfy
 
 STATE_PATH = Path(__file__).parent.parent / "docs" / "data" / "source_health.json"
 
@@ -123,14 +123,14 @@ def _format(event: dict) -> str:
 
 
 async def check_source_health(source_stats: dict, *, now: datetime | None = None) -> list[dict]:
-    """Update the health state and push a Telegram note on any transition."""
+    """Update the health state and push an ntfy note on any transition."""
     now = now or datetime.now(timezone.utc)
     state = _load_state()
     new_state, events = evaluate_sources(source_stats, now=now, state=state)
     # Persist transitions as pending before sending: cancellation/crash during
     # delivery must not consume the reminder window either.
     delivered_state = {"sources": {k: dict(v) for k, v in new_state["sources"].items()}}
-    if TELEGRAM_BOT_TOKEN:
+    if NTFY_TOKEN:
         for event in events:
             name = event["source"]
             previous = (state.get("sources") or {}).get(name) or {}
@@ -146,15 +146,15 @@ async def check_source_health(source_stats: dict, *, now: datetime | None = None
         return events
     for e in events:
         print(f"[source-health] {e['kind']}: {e['source']} ({e['hours']:.0f}h)")
-    if not TELEGRAM_BOT_TOKEN:
+    if not NTFY_TOKEN:
         return events
 
     async with aiohttp.ClientSession() as session:
         for e in events:
             try:
-                status = await _send_telegram(session, _format(e))
+                status = await _send_ntfy(session, _format(e), priority=3)
                 if not 200 <= status < 300:
-                    raise RuntimeError(f"Telegram returned {status}")
+                    raise RuntimeError(f"ntfy returned {status}")
             except Exception as exc:
                 print(f"[source-health] send failed: {exc!r}")
             else:

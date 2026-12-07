@@ -8,7 +8,7 @@
 #      queued runs superseded each other for 14h)
 #   2. checks the age of the last data commit; if >75 min it re-dispatches
 #      update.yml (covers GitHub cron drop-outs AND post-wedge recovery)
-#   3. Telegram-alerts on the fresh->stale transition (re-alert at most every
+#   3. ntfy-alerts on the fresh->stale transition (re-alert at most every
 #      6h while stale) and sends a recovery message on stale->fresh
 #
 # State (last status + last alert time) is carried between runs via the
@@ -34,8 +34,9 @@ jobs:
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TG_CHAT: "1122095129"
+      NTFY_URL: "https://oracle-vpn.tailed0df.ts.net:8447"
+      NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+      NTFY_TOPIC: "news-rss"
       STALE_MIN: "75"
       WEDGE_MIN: "40"
       REALERT_SEC: "21600"
@@ -61,10 +62,13 @@ jobs:
 
           tg() {
             local response
-            response=$(curl -fsS --max-time 30 -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
-              -d chat_id="${TG_CHAT}" --data-urlencode text="$1") && \
-              [ "$(printf '%s' "$response" | jq -r '.ok // false')" = "true" ] || {
-                echo "::warning::telegram send failed"
+            response=$(curl -fsS --max-time 30 -X POST "$NTFY_URL" \
+              -H "Authorization: Bearer $NTFY_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "$(jq -n --arg topic "$NTFY_TOPIC" --arg title "rss-news guardian" --argjson priority 4 --arg message "$1" \
+                    '{topic: $topic, title: $title, priority: $priority, message: $message}')") && \
+              [ "$(printf '%s' "$response" | jq -r '.id // empty')" != "" ] || {
+                echo "::warning::ntfy send failed"
                 return 1
               }
           }

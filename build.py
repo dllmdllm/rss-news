@@ -69,7 +69,6 @@ from src.source_health import check_source_health
 from src.media_fields import repair_thumbnail, repair_inline_images
 from src.media_qa import inventory as media_inventory, run_media_qa, notify_media_qa
 from src.trends_watch import sync_trending_keywords
-from src.daily_brief import generate_daily_brief
 from src.entity_digest import canonical_entity, generate_entity_digests
 
 DOCS_DIR    = ROOT / "docs"
@@ -1400,16 +1399,6 @@ async def main():
         _tlog(f"source_health: {exc!r}")
         mark_step("source_health", ok=False, error=repr(exc), seconds=time.monotonic() - t)
     _tlog(f"source_health done {time.monotonic()-t:.1f}s")
-
-    t = time.monotonic()
-    _tlog("daily_brief start")
-    try:
-        await asyncio.wait_for(generate_daily_brief(paid_cohort), timeout=90)
-        mark_step("daily_brief", seconds=time.monotonic() - t)
-    except Exception as exc:
-        _tlog(f"daily_brief: {exc!r}")
-        mark_step("daily_brief", ok=False, error=repr(exc), seconds=time.monotonic() - t)
-    _tlog(f"daily_brief done {time.monotonic()-t:.1f}s")
 
     t = time.monotonic()
     _tlog("entity_digest start")

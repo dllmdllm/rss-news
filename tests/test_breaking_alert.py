@@ -1,6 +1,7 @@
 import asyncio
 
-from src.breaking_alert import _send_telegram, detect_breaking_clusters
+import src.breaking_alert as breaking_alert
+from src.breaking_alert import _send_ntfy, detect_breaking_clusters
 
 
 class _FakeResp:
@@ -17,7 +18,8 @@ class _FakeResp:
         return ""
 
     async def json(self, **kwargs):
-        return {'ok': 200 <= self.status < 300}
+        # ntfy publish acknowledgement: the stored message object, with id.
+        return {'id': 'test-message-id'} if 200 <= self.status < 300 else {}
 
 
 class _FakeSession:
@@ -27,42 +29,44 @@ class _FakeSession:
         self._statuses = list(statuses)
         self.calls = []
 
-    def post(self, url, json=None, timeout=None):
-        self.calls.append({"url": url, "json": json})
+    def post(self, url, json=None, headers=None, timeout=None):
+        self.calls.append({"url": url, "json": json, "headers": headers})
         status = self._statuses.pop(0) if self._statuses else 200
         return _FakeResp(status)
 
 
-def test_send_telegram_uses_sendphoto_when_photo_url_given():
+def test_send_ntfy_publishes_json_with_attach_when_photo_url_given():
     session = _FakeSession([200])
-    status = asyncio.run(_send_telegram(session, "caption text", photo_url="https://example.com/a.jpg"))
+    status = asyncio.run(_send_ntfy(session, "caption text", photo_url="https://example.com/a.jpg", priority=5))
     assert status == 200
     assert len(session.calls) == 1
     call = session.calls[0]
-    assert call["url"].endswith("/sendPhoto")
-    assert call["json"]["photo"] == "https://example.com/a.jpg"
-    assert call["json"]["caption"] == "caption text"
+    assert call["url"] == breaking_alert.NTFY_URL
+    assert call["headers"]["Authorization"] == f"Bearer {breaking_alert.NTFY_TOKEN}"
+    assert call["json"]["topic"] == breaking_alert.NTFY_TOPIC
+    assert call["json"]["message"] == "caption text"
+    assert call["json"]["attach"] == "https://example.com/a.jpg"
+    assert call["json"]["priority"] == 5
 
 
-def test_send_telegram_omits_photo_field_when_no_photo_url():
+def test_send_ntfy_omits_attach_field_when_no_photo_url():
     session = _FakeSession([200])
-    asyncio.run(_send_telegram(session, "text only"))
+    asyncio.run(_send_ntfy(session, "text only"))
     call = session.calls[0]
-    assert call["url"].endswith("/sendMessage")
-    assert call["json"]["text"] == "text only"
-    assert "photo" not in call["json"]
+    assert call["json"]["message"] == "text only"
+    assert "attach" not in call["json"]
+    assert call["json"]["priority"] == 3
 
 
-def test_send_telegram_falls_back_to_sendmessage_when_sendphoto_fails():
-    # Bad/dead thumbnail URL → Telegram rejects sendPhoto (400) → caller must
-    # still get the notification via plain sendMessage, not silently drop it.
-    session = _FakeSession([400, 200])
-    status = asyncio.run(_send_telegram(session, "caption text", photo_url="https://example.com/dead.jpg"))
-    assert status == 200
-    assert len(session.calls) == 2
-    assert session.calls[0]["url"].endswith("/sendPhoto")
-    assert session.calls[1]["url"].endswith("/sendMessage")
-    assert session.calls[1]["json"]["text"] == "caption text"
+def test_send_ntfy_converts_html_to_plain_text_and_sets_click():
+    session = _FakeSession([200])
+    asyncio.run(_send_ntfy(
+        session,
+        '🔴 <b>突發</b>：標題 &lt;b&gt;\n<a href="https://example.com/x">睇原文</a>',
+    ))
+    payload = session.calls[0]["json"]
+    assert payload["message"] == "🔴 突發：標題 <b>\n睇原文 (https://example.com/x)"
+    assert payload["click"] == "https://example.com/x"
 
 
 def test_detect_breaking_clusters_includes_thumbnail_of_best_article():
@@ -144,11 +148,11 @@ def test_format_alert_text_appends_link_when_url_present():
     assert text.endswith('<a href="https://example.com/x">睇原文</a>')
 
 
-def test_telegram_http_success_requires_api_acknowledgement():
+def test_ntfy_http_success_requires_message_acknowledgement():
     class Rejected(_FakeResp):
-        async def json(self, **kwargs): return {'ok': False}
+        async def json(self, **kwargs): return {}
     class Session:
         def post(self, *args, **kwargs): return Rejected(200)
     import pytest
     with pytest.raises(RuntimeError, match='acknowledge'):
-        asyncio.run(_send_telegram(Session(), 'message'))
+        asyncio.run(_send_ntfy(Session(), 'message'))

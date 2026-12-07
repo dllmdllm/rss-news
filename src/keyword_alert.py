@@ -1,4 +1,4 @@
-"""Keyword watch — push a Telegram alert the moment a freshly-scraped
+"""Keyword watch — push an ntfy alert the moment a freshly-scraped
 article matches a user-defined keyword.
 
 Runs every build cycle (~20 min), same as breaking_alert.py — this is a
@@ -28,7 +28,7 @@ from pathlib import Path
 
 import aiohttp
 
-from src.breaking_alert import TELEGRAM_BOT_TOKEN, _send_telegram
+from src.breaking_alert import NTFY_TOKEN, _send_ntfy
 from src.trends_watch import load_trending_keywords
 
 STATE_PATH  = Path(__file__).parent.parent / "docs" / "data" / "keyword_alerts.json"
@@ -378,11 +378,11 @@ def _format_alert_text(article: dict) -> str:
 
 
 async def send_keyword_alerts(articles: list, *, now: datetime | None = None) -> None:
-    """Alert Telegram for articles matching WATCH_KEYWORDS."""
+    """Alert ntfy for articles matching WATCH_KEYWORDS."""
     state = _load_state()
     now = now or datetime.now(timezone.utc)
 
-    if not TELEGRAM_BOT_TOKEN or (not WATCH_KEYWORDS and not load_trending_keywords()):
+    if not NTFY_TOKEN or (not WATCH_KEYWORDS and not load_trending_keywords()):
         _save_state(state)   # ensure the file always exists
         return
 
@@ -414,7 +414,8 @@ async def send_keyword_alerts(articles: list, *, now: datetime | None = None) ->
                     continue
                 text = _format_alert_text(a)
                 try:
-                    status = await _send_telegram(session, text, photo_url=a.get("thumbnail") or "")
+                    status = await _send_ntfy(session, text, photo_url=a.get("thumbnail") or "",
+                                               priority=4)
                     if 200 <= status < 300:
                         alerted[a["id"]] = a.get("date", "")
                         cid = a.get("cluster_id")
@@ -423,7 +424,7 @@ async def send_keyword_alerts(articles: list, *, now: datetime | None = None) ->
                         cooldown[keyword] = now.isoformat()
                         print(f"[keyword] Alerted ({keyword}): {a.get('title', '')[:50]}")
                     else:
-                        print(f"[keyword] Telegram returned {status}")
+                        print(f"[keyword] ntfy returned {status}")
                 except Exception as exc:
                     print(f"[keyword] Send failed: {exc!r}")
 

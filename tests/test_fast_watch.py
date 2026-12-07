@@ -68,7 +68,7 @@ def test_match_keyword_works_with_only_trending_keywords(monkeypatch):
 
 
 def test_main_skips_when_watch_and_trending_both_empty(monkeypatch, tmp_path):
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", [])
     monkeypatch.setattr(FW, "TRENDING_KEYWORDS", [])
     monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "state.json")
@@ -82,7 +82,7 @@ def test_main_skips_when_watch_and_trending_both_empty(monkeypatch, tmp_path):
 
 
 def test_main_runs_when_only_trending_keywords_present(monkeypatch, tmp_path):
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", [])
     monkeypatch.setattr(FW, "TRENDING_KEYWORDS", ["陳嘉信"])
     monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "state.json")
@@ -93,10 +93,10 @@ def test_main_runs_when_only_trending_keywords_present(monkeypatch, tmp_path):
 
     sent = []
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         sent.append(text)
         return 200
-    monkeypatch.setattr(FW, "_send_telegram", fake_send)
+    monkeypatch.setattr(FW, "_send_ntfy", fake_send)
 
     asyncio.run(FW.main())
     assert len(sent) == 1
@@ -137,7 +137,7 @@ def test_format_hkt_time_returns_empty_on_bad_date():
 
 def test_format_text_escapes_double_quote_in_url():
     # 2026-07-21 audit finding：url 入面一個 literal " 之前冇 escape，
-    # 會提早結束 <a href="..."> 個 attribute，拆散成個 Telegram message。
+    # 會提早結束 <a href="..."> 個 attribute，拆散成個 message。
     text = FW._format_text(_article(title="test", url='https://x.com/1"onmouseover=alert(1)'), "OpenAI")
     assert 'href="https://x.com/1&quot;onmouseover=alert(1)"' in text
 
@@ -232,7 +232,7 @@ def test_is_trending_keyword(monkeypatch):
 def test_main_applies_longer_cooldown_to_trending_keywords(monkeypatch, tmp_path):
     # 2026-07-21 用戶反映太密集：trending 字（Google 熱搜）冇 curated
     # WATCH_KEYWORDS 咁「特登揀嘅」，用長啲 cooldown。
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", [])
     monkeypatch.setattr(FW, "TRENDING_KEYWORDS", ["六合彩"])
     state_path = tmp_path / "state.json"
@@ -250,14 +250,14 @@ def test_main_applies_longer_cooldown_to_trending_keywords(monkeypatch, tmp_path
 
     async def fail_send(*a, **kw):
         raise AssertionError("trending keyword should still be in its own 90-min cooldown")
-    monkeypatch.setattr(FW, "_send_telegram", fail_send)
+    monkeypatch.setattr(FW, "_send_ntfy", fail_send)
 
     asyncio.run(FW.main())
 
 
 def test_main_caps_trending_alerts_separately_from_curated(monkeypatch, tmp_path):
     # Trending 字唔應該洗晒成個 MAX_ALERTS_PER_RUN，擠走 curated keyword。
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["OpenAI"])
     monkeypatch.setattr(FW, "TRENDING_KEYWORDS", ["六合彩", "陳嘉信"])
     monkeypatch.setattr(FW, "MAX_TRENDING_ALERTS_PER_RUN", 1)
@@ -277,10 +277,10 @@ def test_main_caps_trending_alerts_separately_from_curated(monkeypatch, tmp_path
 
     sent = []
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         sent.append(text)
         return 200
-    monkeypatch.setattr(FW, "_send_telegram", fake_send)
+    monkeypatch.setattr(FW, "_send_ntfy", fake_send)
 
     asyncio.run(FW.main())
     assert len(sent) == 2  # OpenAI + 1 個 trending（唔係兩個 trending 都送）
@@ -289,7 +289,7 @@ def test_main_caps_trending_alerts_separately_from_curated(monkeypatch, tmp_path
 
 
 def test_main_skips_without_token(monkeypatch, tmp_path):
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["OpenAI"])
     monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "state.json")
 
@@ -302,7 +302,7 @@ def test_main_skips_without_token(monkeypatch, tmp_path):
 
 
 def test_main_skips_without_keywords(monkeypatch, tmp_path):
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", [])
     monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "state.json")
 
@@ -315,7 +315,7 @@ def test_main_skips_without_keywords(monkeypatch, tmp_path):
 
 
 def test_main_alerts_new_match_and_persists_seen(monkeypatch, tmp_path):
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["OpenAI"])
     monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "state.json")
 
@@ -330,10 +330,10 @@ def test_main_alerts_new_match_and_persists_seen(monkeypatch, tmp_path):
 
     sent = []
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         sent.append(text)
         return 200
-    monkeypatch.setattr(FW, "_send_telegram", fake_send)
+    monkeypatch.setattr(FW, "_send_ntfy", fake_send)
 
     asyncio.run(FW.main())
 
@@ -351,7 +351,7 @@ def test_main_collapses_same_keyword_matches_within_cooldown(monkeypatch, tmp_pa
     # 用戶反映：一單「交通意外」俾好多 source 分別報道，每篇都獨立 alert，
     # 連環彈幾次。呢度冇 AI clustering 分辨「同一單」，用 keyword cooldown
     # 頂住：同一個 run 入面 3 篇文都撞中「交通意外」，應該淨係送最新嗰篇。
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["交通意外"])
     # 呢個 test 專登唔想牽涉 context 要求（真.production config 而家有
     # 幫「交通意外」加咗 context: 港人/本港/本地/香港）——淨係想孤立驗證
@@ -372,10 +372,10 @@ def test_main_collapses_same_keyword_matches_within_cooldown(monkeypatch, tmp_pa
 
     sent = []
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         sent.append(text)
         return 200
-    monkeypatch.setattr(FW, "_send_telegram", fake_send)
+    monkeypatch.setattr(FW, "_send_ntfy", fake_send)
 
     asyncio.run(FW.main())
 
@@ -384,7 +384,7 @@ def test_main_collapses_same_keyword_matches_within_cooldown(monkeypatch, tmp_pa
 
 
 def test_main_resumes_alerting_after_cooldown_expires(monkeypatch, tmp_path):
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["交通意外"])
     monkeypatch.setattr(FW, "KEYWORD_CONTEXT", {})  # 孤立驗證 cooldown，唔理 context 要求
     state_path = tmp_path / "state.json"
@@ -400,10 +400,10 @@ def test_main_resumes_alerting_after_cooldown_expires(monkeypatch, tmp_path):
 
     sent = []
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         sent.append(text)
         return 200
-    monkeypatch.setattr(FW, "_send_telegram", fake_send)
+    monkeypatch.setattr(FW, "_send_ntfy", fake_send)
 
     asyncio.run(FW.main())
 
@@ -414,7 +414,7 @@ def test_main_saves_partial_progress_on_timeout(monkeypatch, tmp_path):
     # 2026-07-21 audit finding：之前 main() 完全冇成體 timeout 保護——
     # 而家加咗，但要確保逾時嗰陣 _save_seen 仍然會用返已經 fetch 到嘅
     # article 嚟保存 seen 狀態，唔係乜都save唔到（成個run嘅去重進度流失）。
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["OpenAI"])
     monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "state.json")
     monkeypatch.setattr(FW, "MAIN_TIMEOUT", 0.05)
@@ -438,7 +438,7 @@ def test_main_saves_partial_progress_on_timeout(monkeypatch, tmp_path):
 
 
 def test_main_does_not_realert_seen_article(monkeypatch, tmp_path):
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["OpenAI"])
     state_path = tmp_path / "state.json"
     state_path.write_text(json.dumps({"seen": ["hit1"]}), encoding="utf-8")
@@ -450,7 +450,7 @@ def test_main_does_not_realert_seen_article(monkeypatch, tmp_path):
 
     async def fail_send(*a, **kw):
         raise AssertionError("should not re-alert an already-seen article")
-    monkeypatch.setattr(FW, "_send_telegram", fail_send)
+    monkeypatch.setattr(FW, "_send_ntfy", fail_send)
 
     asyncio.run(FW.main())
 
@@ -459,7 +459,7 @@ def test_main_respects_max_alerts_per_run(monkeypatch, tmp_path):
     # 5 篇文用 5 個唔同 keyword（避免 keyword cooldown 都嚟埋一齊觸發，
     # 呢個 test 淨係想單獨驗證 MAX_ALERTS_PER_RUN 個 cap）。
     keywords = ["OpenAI", "ChatGPT", "Google", "Nvidia", "Meta AI"]
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", keywords)
     monkeypatch.setattr(FW, "MAX_ALERTS_PER_RUN", 2)
     monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "state.json")
@@ -472,10 +472,10 @@ def test_main_respects_max_alerts_per_run(monkeypatch, tmp_path):
 
     sent = []
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         sent.append(text)
         return 200
-    monkeypatch.setattr(FW, "_send_telegram", fake_send)
+    monkeypatch.setattr(FW, "_send_ntfy", fake_send)
 
     asyncio.run(FW.main())
     assert len(sent) == 2
@@ -484,7 +484,7 @@ def test_main_respects_max_alerts_per_run(monkeypatch, tmp_path):
 def test_main_cooldown_does_not_starve_other_keywords(monkeypatch, tmp_path):
     # 一個仲喺 cooldown 嘅 keyword（例如連環報道緊嘅「交通意外」）唔應該
     # 頂住 MAX_ALERTS_PER_RUN 個位、累到本身有得送嘅其他 keyword 都送唔到。
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["交通意外", "OpenAI"])
     monkeypatch.setattr(FW, "KEYWORD_CONTEXT", {})  # 孤立驗證 cap/cooldown 互動，唔理 context 要求
     monkeypatch.setattr(FW, "MAX_ALERTS_PER_RUN", 1)
@@ -508,10 +508,10 @@ def test_main_cooldown_does_not_starve_other_keywords(monkeypatch, tmp_path):
 
     sent = []
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         sent.append(text)
         return 200
-    monkeypatch.setattr(FW, "_send_telegram", fake_send)
+    monkeypatch.setattr(FW, "_send_ntfy", fake_send)
 
     asyncio.run(FW.main())
     assert len(sent) == 1
@@ -522,7 +522,7 @@ def test_main_does_not_mark_seen_on_failed_send(monkeypatch, tmp_path):
     # 2026-07-21 audit finding: send 失敗嘅 article 之前都會被計入 seen，
     # 令個 alert 永久唔會補發。而家改做：淨係成功 send 咗先計入 seen，
     # 送失敗嘅要留低俾下一輪（仲喺 freshness window 內）再試。
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["OpenAI"])
     monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "state.json")
 
@@ -532,9 +532,9 @@ def test_main_does_not_mark_seen_on_failed_send(monkeypatch, tmp_path):
         return articles
     monkeypatch.setattr(FW, "_fetch_watched", fake_fetch)
 
-    async def failing_send(session, text, photo_url=""):
+    async def failing_send(session, text, photo_url="", priority=3):
         return 500
-    monkeypatch.setattr(FW, "_send_telegram", failing_send)
+    monkeypatch.setattr(FW, "_send_ntfy", failing_send)
 
     asyncio.run(FW.main())
 
@@ -545,7 +545,7 @@ def test_main_does_not_mark_seen_on_failed_send(monkeypatch, tmp_path):
 def test_main_does_not_mark_seen_when_capped_out(monkeypatch, tmp_path):
     # 撞中 keyword 但因為 MAX_ALERTS_PER_RUN 冇輪到send嘅 article，
     # 都唔應該計入 seen——否則永遠冇機會補送。
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["OpenAI"])
     monkeypatch.setattr(FW, "MAX_ALERTS_PER_RUN", 1)
     monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "state.json")
@@ -556,9 +556,9 @@ def test_main_does_not_mark_seen_when_capped_out(monkeypatch, tmp_path):
         return articles
     monkeypatch.setattr(FW, "_fetch_watched", fake_fetch)
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         return 200
-    monkeypatch.setattr(FW, "_send_telegram", fake_send)
+    monkeypatch.setattr(FW, "_send_ntfy", fake_send)
 
     asyncio.run(FW.main())
 
@@ -607,14 +607,14 @@ def test_main_does_not_realert_after_url_change(monkeypatch, tmp_path):
     monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "state.json")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["黃仁勳"])
     monkeypatch.setattr(FW, "KEYWORD_CONTEXT", {})
-    monkeypatch.setattr(FW, "TELEGRAM_BOT_TOKEN", "x")
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "x")
 
     sent = []
 
-    async def fake_send(session, text, photo_url=""):
+    async def fake_send(session, text, photo_url="", priority=3):
         sent.append(text)
         return 200
-    monkeypatch.setattr(FW, "_send_telegram", fake_send)
+    monkeypatch.setattr(FW, "_send_ntfy", fake_send)
 
     def run_with(article_id):
         async def fake_fetch(session, cutoff):
@@ -641,7 +641,7 @@ def test_quiet_hours_hkt_boundaries(hour, minute, quiet):
 
 def test_manual_dispatch_during_quiet_hours_does_not_fetch(monkeypatch, tmp_path):
     monkeypatch.setattr(FW, '_utc_now', lambda: datetime(2026,9,4,16,tzinfo=timezone.utc))
-    monkeypatch.setattr(FW, 'TELEGRAM_BOT_TOKEN', 'test-token')
+    monkeypatch.setattr(FW, 'NTFY_TOKEN', 'test-token')
     monkeypatch.setattr(FW, 'WATCH_KEYWORDS', ['OpenAI'])
     monkeypatch.setattr(FW, 'STATE_PATH', tmp_path / 'state.json')
     async def fail_fetch(*a):
@@ -652,7 +652,7 @@ def test_manual_dispatch_during_quiet_hours_does_not_fetch(monkeypatch, tmp_path
 
 
 def test_fetch_crossing_midnight_does_not_send(monkeypatch, tmp_path):
-    monkeypatch.setattr(FW, 'TELEGRAM_BOT_TOKEN', 'test-token')
+    monkeypatch.setattr(FW, 'NTFY_TOKEN', 'test-token')
     monkeypatch.setattr(FW, 'WATCH_KEYWORDS', ['OpenAI'])
     monkeypatch.setattr(FW, 'STATE_PATH', tmp_path / 'state.json')
     monkeypatch.setattr(FW, '_utc_now', lambda: datetime(2026,9,4,15,59,tzinfo=timezone.utc))
@@ -662,6 +662,6 @@ def test_fetch_crossing_midnight_does_not_send(monkeypatch, tmp_path):
     async def fail_send(*a, **k):
         pytest.fail('Must not send after midnight')
     monkeypatch.setattr(FW, '_fetch_watched', fetch)
-    monkeypatch.setattr(FW, '_send_telegram', fail_send)
+    monkeypatch.setattr(FW, '_send_ntfy', fail_send)
     asyncio.run(FW.main())
     assert 'a1' not in json.loads(FW.STATE_PATH.read_text(encoding="utf-8"))['seen']

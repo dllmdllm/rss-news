@@ -324,9 +324,9 @@ async def run_media_qa(articles, *, path=STATE_PATH, feeds=None, budget=BUDGET_S
 
 
 async def notify_media_qa(*, path=STATE_PATH, sender=None):
-    """Existing Telegram audience; failed sends leave transitions unacknowledged."""
-    from src.breaking_alert import TELEGRAM_BOT_TOKEN, _send_telegram
-    if sender is None and not TELEGRAM_BOT_TOKEN:
+    """Existing ntfy audience; failed sends leave transitions unacknowledged."""
+    from src.breaking_alert import NTFY_TOKEN, _send_ntfy
+    if sender is None and not NTFY_TOKEN:
         return []
     state = load_state(path)
     sent = []
@@ -343,7 +343,7 @@ async def notify_media_qa(*, path=STATE_PATH, sender=None):
                 continue
             message = ('RSS 圖文 QA：問題 ' if event['status'] == 'failed' else 'RSS 圖文 QA：抽樣恢復 ') + name + '\n' + str(event.get('problem') or '公開原文／抽樣圖片已驗證')
             try:
-                result = await sender(message) if sender else await _send_telegram(session, message)
+                result = await sender(message) if sender else await _send_ntfy(session, message)
                 success = result is True or type(result) is int and 200 <= result < 300
             except Exception:
                 success = False
