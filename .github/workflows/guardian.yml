@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      NTFY_URL: "https://oracle-vpn.tailed0df.ts.net:8447"
+      NTFY_URL: "https://oracle-vpn.tailed0df.ts.net:10000"
       NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
       NTFY_TOPIC: "news-rss"
       STALE_MIN: "75"
@@ -87,7 +87,7 @@ jobs:
           for id in $wedged; do
             echo "cancelling wedged run $id (running since before $cutoff)"
             gh run cancel -R "$GITHUB_REPOSITORY" "$id" || true
-            tg "🧹 rss-news guardian：cancel 咗卡死嘅 run ${id}（執行超過 ${WEDGE_MIN} 分鐘）"
+            tg "🧹 rss-news guardian：cancel 咗卡死嘅 run ${id}（執行超過 ${WEDGE_MIN} 分鐘）" || true
           done
 
           # --- 2. staleness of last data commit ---------------------------

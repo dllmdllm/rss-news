@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     env:
-      NTFY_URL: "https://oracle-vpn.tailed0df.ts.net:8447"
+      NTFY_URL: "https://oracle-vpn.tailed0df.ts.net:10000"
       NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
       NTFY_TOPIC: "news-rss"
     steps:
