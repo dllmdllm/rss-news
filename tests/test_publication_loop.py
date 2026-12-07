@@ -1,1 +1,347 @@
-IiIiRGV0ZXJtaW5pc3RpYyBkZXBsb3ltZW50LWxvb3AgcmVncmVzc2lvbnM6IG5vIGxpdmUgSFRUUCBvciBwYWlkIGNhbGxzLiIiIgppbXBvcnQgYXN5bmNpbwppbXBvcnQganNvbgppbXBvcnQgb3MKaW1wb3J0IHNzbAppbXBvcnQgc3VicHJvY2Vzcwpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKCmltcG9ydCBweXRlc3QKCmZyb20gdG9vbHMgaW1wb3J0IHZlcmlmeV9wdWJsaWNhdGlvbiBhcyBWCgoKZGVmIHRlc3RfZGVmYXVsdF9oZWFkX3ZlcmlmaWNhdGlvbl9zdXJ2aXZlc19jaGVja291dF9vd25lcl9taXNtYXRjaF93aXRob3V0X3BlcnNpc3RlbnRfdHJ1c3QodG1wX3BhdGgsIG1vbmtleXBhdGNoKToKICAgIHJlcG8gPSB0bXBfcGF0aCAvICdjaGVja291dCcKICAgIHN1YnByb2Nlc3MucnVuKFsnZ2l0JywgJ2luaXQnLCAnLXEnLCBzdHIocmVwbyldLCBjaGVjaz1UcnVlKQogICAgc3VicHJvY2Vzcy5ydW4oWydnaXQnLCAnLUMnLCBzdHIocmVwbyksICctYycsICd1c2VyLm5hbWU9Rml4dHVyZScsICctYycsICd1c2VyLmVtYWlsPWZpeHR1cmVAZXhhbXBsZS5pbnZhbGlkJywKICAgICAgICAgICAgICAgICAgICAnY29tbWl0JywgJy0tYWxsb3ctZW1wdHknLCAnLXFtJywgJ2ZpeHR1cmUnXSwgY2hlY2s9VHJ1ZSkKICAgIHJldmlzaW9uID0gc3VicHJvY2Vzcy5jaGVja19vdXRwdXQoWydnaXQnLCAnLUMnLCBzdHIocmVwbyksICdyZXYtcGFyc2UnLCAnSEVBRCddLCB0ZXh0PVRydWUpLnN0cmlwKCkKICAgIGNvbmZpZ19iZWZvcmUgPSAocmVwbyAvICcuZ2l0L2NvbmZpZycpLnJlYWRfYnl0ZXMoKQogICAgbW9ua2V5cGF0Y2guc2V0ZW52KCdHSVRfVEVTVF9BU1NVTUVfRElGRkVSRU5UX09XTkVSJywgJzEnKQogICAgIyBJc29sYXRlIG9ubHkgdGhlIGZpeHR1cmUgc3VicHJvY2Vzc2VzIGZyb20gaG9zdGVkIGltYWdlIHRydXN0IGRlZmF1bHRzLgogICAgbW9ua2V5cGF0Y2guc2V0ZW52KCdHSVRfQ09ORklHX0dMT0JBTCcsIG9zLmRldm51bGwpCiAgICBtb25rZXlwYXRjaC5zZXRlbnYoJ0dJVF9DT05GSUdfTk9TWVNURU0nLCAnMScpCiAgICBtb25rZXlwYXRjaC5kZWxlbnYoJ0dJVF9DT05GSUdfQ09VTlQnLCByYWlzaW5nPUZhbHNlKQogICAgbW9ua2V5cGF0Y2guZGVsZW52KCdHSVRfQ09ORklHX1BBUkFNRVRFUlMnLCByYWlzaW5nPUZhbHNlKQogICAgbmFrZWQgPSBzdWJwcm9jZXNzLnJ1bihbJ2dpdCcsICctQycsIHN0cihyZXBvKSwgJ3Jldi1wYXJzZScsICdIRUFEJ10sIGNhcHR1cmVfb3V0cHV0PVRydWUpCiAgICBhc3NlcnQgbmFrZWQucmV0dXJuY29kZSAhPSAwIGFuZCBiJ2R1YmlvdXMgb3duZXJzaGlwJyBpbiBuYWtlZC5zdGRlcnIKCiAgICBhc3luYyBkZWYgY2hlY2tlZChzZWxlY3RlZCwgZXhhY3QpOgogICAgICAgIGFzc2VydCBzZWxlY3RlZCA9PSByZXBvLnJlc29sdmUoKSBhbmQgZXhhY3QgPT0gcmV2aXNpb24KICAgICAgICByZXR1cm4geydzdGF0dXMnOiAndmVyaWZpZWQnLCAncmV2aXNpb24nOiBleGFjdCwgJ2F0dGVtcHRzJzogMSwgJ2NoZWNrZWRfZmlsZXMnOiBbXX0KCiAgICBtb25rZXlwYXRjaC5zZXRhdHRyKFYsICd2ZXJpZnlfcHVibGljYXRpb24nLCBjaGVja2VkKQogICAgb3V0ID0gdG1wX3BhdGggLyAndmVyaWZpY2F0aW9uLmpzb24nCiAgICBtb25rZXlwYXRjaC5zZXRhdHRyKFYuc3lzLCAnYXJndicsIFsndmVyaWZ5X3B1YmxpY2F0aW9uJywgJy0tcmVwbycsIHN0cihyZXBvKSwgJy0tcmVzdWx0Jywgc3RyKG91dCldKQogICAgYXNzZXJ0IFYubWFpbigpID09IDAKICAgIGFzc2VydCBqc29uLmxvYWRzKG91dC5yZWFkX3RleHQoZW5jb2Rpbmc9J3V0Zi04JykpWydyZXZpc2lvbiddID09IHJldmlzaW9uCiAgICBhc3NlcnQgKHJlcG8gLyAnLmdpdC9jb25maWcnKS5yZWFkX2J5dGVzKCkgPT0gY29uZmlnX2JlZm9yZQogICAgd29ya2Zsb3cgPSBQYXRoKCcuZ2l0aHViL3dvcmtmbG93cy91cGRhdGUueW1sJykucmVhZF90ZXh0KGVuY29kaW5nPSd1dGYtOCcpCiAgICBwcmlvciA9IHdvcmtmbG93LnNwbGl0KCctIG5hbWU6IFZlcmlmeSBwcmlvciBwdWJsaWNhdGlvbiBiZWZvcmUgcGFpZCBjb2xsZWN0aW9uJywgMSlbMV0uc3BsaXQoJy0gbmFtZTonLCAxKVswXQogICAgYXNzZXJ0ICdnaXQgcmV2LXBhcnNlJyBub3QgaW4gcHJpb3IgYW5kICdweXRob24gdG9vbHMvdmVyaWZ5X3B1YmxpY2F0aW9uLnB5IC0tcmVzdWx0JyBpbiBwcmlvcgoKCmNsYXNzIENsb2NrOgogICAgZGVmIF9faW5pdF9fKHNlbGYpOgogICAgICAgIHNlbGYudmFsdWUgPSAwCiAgICAgICAgc2VsZi5kZWxheXMgPSBbXQoKICAgIGRlZiBub3coc2VsZik6CiAgICAgICAgcmV0dXJuIHNlbGYudmFsdWUKCiAgICBhc3luYyBkZWYgc2xlZXAoc2VsZiwgZGVsYXkpOgogICAgICAgIHNlbGYuZGVsYXlzLmFwcGVuZChkZWxheSkKICAgICAgICBzZWxmLnZhbHVlICs9IGRlbGF5CgoKZGVmIGV4cGVjdGVkKHBhdGhzPShWLklOREVYLCAnYXJ0aWNsZS5odG1sJywgJ2RhdGEvY29udGVudC9uZXdzLmpzb24nKSk6CiAgICByZXR1cm4ge3BhdGg6IFYuZGlnZXN0KGInY3VycmVudCcpIGZvciBwYXRoIGluIHBhdGhzfQoKCmRlZiB0ZXN0X2RlbGF5ZWRfaW5kZXhfcG9sbHNfd2l0aF9iYWNrb2ZmX3RoZW5fY2hlY2tzX3JlbWFpbmluZ19maWxlcygpOgogICAgY2xvY2ssIGNhbGxzID0gQ2xvY2soKSwgW10KCiAgICBhc3luYyBkZWYgZmV0Y2gocGF0aCk6CiAgICAgICAgY2FsbHMuYXBwZW5kKHBhdGgpCiAgICAgICAgcmV0dXJuIGInb2xkJyBpZiBwYXRoID09IFYuSU5ERVggYW5kIGNhbGxzLmNvdW50KHBhdGgpIDwgMyBlbHNlIGInY3VycmVudCcKCiAgICByZXN1bHQgPSBhc3luY2lvLnJ1bihWLnZlcmlmeShleHBlY3RlZCgpLCBmZXRjaCwgY2xvY2s9Y2xvY2subm93LCBzbGVlcD1jbG9jay5zbGVlcCkpCiAgICBhc3NlcnQgcmVzdWx0WydzdGF0dXMnXSA9PSAndmVyaWZpZWQnIGFuZCByZXN1bHRbJ2F0dGVtcHRzJ10gPT0gMwogICAgYXNzZXJ0IGNhbGxzWzozXSA9PSBbVi5JTkRFWF0gKiAzCiAgICBhc3NlcnQgc2V0KGNhbGxzWzM6XSkgPT0geydhcnRpY2xlLmh0bWwnLCAnZGF0YS9jb250ZW50L25ld3MuanNvbid9CiAgICBhc3NlcnQgY2xvY2suZGVsYXlzID09IFs1LCAxMF0KCgpkZWYgdGVzdF9zdGFsZV9zaWRlY2FyX2Nhbm5vdF9yZXBvcnRfdmVyaWZpZWRfYW5kX3JldHJpZXNfYXJlX2Zpbml0ZSgpOgogICAgY2xvY2ssIGNhbGxzID0gQ2xvY2soKSwgW10KCiAgICBhc3luYyBkZWYgZmV0Y2gocGF0aCk6CiAgICAgICAgY2FsbHMuYXBwZW5kKHBhdGgpCiAgICAgICAgcmV0dXJuIGInb2xkIGJvZHknIGlmIHBhdGguZW5kc3dpdGgoJy9uZXdzLmpzb24nKSBlbHNlIGInY3VycmVudCcKCiAgICByZXN1bHQgPSBhc3luY2lvLnJ1bihWLnZlcmlmeShleHBlY3RlZCgpLCBmZXRjaCwgY2xvY2s9Y2xvY2subm93LCBzbGVlcD1jbG9jay5zbGVlcCkpCiAgICBhc3NlcnQgcmVzdWx0WydzdGF0dXMnXSA9PSAndW52ZXJpZmllZCcgYW5kIHJlc3VsdFsnY2hlY2tlZF9maWxlcyddID09IFtdCiAgICBhc3NlcnQgcmVzdWx0WydhdHRlbXB0cyddIDw9IFYuTUFYX0FUVEVNUFRTCiAgICBhc3NlcnQgJ25ld3MuanNvbicgaW4gcmVzdWx0WydyZWFzb24nXQogICAgYXNzZXJ0IDg5IDw9IHN1bShjbG9jay5kZWxheXMpIDw9IFYuQlVER0VUX1NFQ09ORFMKCgpkZWYgdGVzdF9kZW5pYWxfd2luc19vdmVyX3NpbXVsdGFuZW91c19zdGFsZV9hc3NldF9hbmRfc3RvcHNfcG9sbGluZygpOgogICAgY2xvY2sgPSBDbG9jaygpCgogICAgYXN5bmMgZGVmIGZldGNoKHBhdGgpOgogICAgICAgIGlmIHBhdGggPT0gJ2FydGljbGUuaHRtbCc6CiAgICAgICAgICAgIHJldHVybiBiJ29sZCcKICAgICAgICBpZiBwYXRoLmVuZHN3aXRoKCcvbmV3cy5qc29uJyk6CiAgICAgICAgICAgIHJhaXNlIFYuUGVybWFuZW50RmFpbHVyZSgnc2lkZWNhcjogSFRUUCA0MDMnKQogICAgICAgIHJldHVybiBiJ2N1cnJlbnQnCgogICAgcmVzdWx0ID0gYXN5bmNpby5ydW4oVi52ZXJpZnkoZXhwZWN0ZWQoKSwgZmV0Y2gsIGNsb2NrPWNsb2NrLm5vdywgc2xlZXA9Y2xvY2suc2xlZXApKQogICAgYXNzZXJ0IHJlc3VsdFsnc3RhdHVzJ10gPT0gJ3VudmVyaWZpZWQnIGFuZCByZXN1bHRbJ2F0dGVtcHRzJ10gPT0gMQogICAgYXNzZXJ0IHJlc3VsdFsncmVhc29uJ10gPT0gJ3NpZGVjYXI6IEhUVFAgNDAzJyBhbmQgY2xvY2suZGVsYXlzID09IFtdCgoKZGVmIHRlc3Rfb3ZlcmFsbF9kZWFkbGluZV9jYW5jZWxzX2FuZF9kcmFpbnNfcGVuZGluZ19odHRwX3Rhc2tzKCk6CiAgICBjYW5jZWxsZWQgPSBbXQoKICAgIGFzeW5jIGRlZiBmZXRjaChwYXRoKToKICAgICAgICBpZiBwYXRoID09IFYuSU5ERVg6CiAgICAgICAgICAgIHJldHVybiBiJ2N1cnJlbnQnCiAgICAgICAgdHJ5OgogICAgICAgICAgICBhd2FpdCBhc3luY2lvLkV2ZW50KCkud2FpdCgpCiAgICAgICAgZmluYWxseToKICAgICAgICAgICAgY2FuY2VsbGVkLmFwcGVuZChwYXRoKQoKICAgIHJlc3VsdCA9IGFzeW5jaW8ucnVuKFYudmVyaWZ5KGV4cGVjdGVkKCksIGZldGNoLCBidWRnZXQ9MC4wMikpCiAgICBhc3NlcnQgcmVzdWx0WydzdGF0dXMnXSA9PSAndW52ZXJpZmllZCcgYW5kIHJlc3VsdFsnYXR0ZW1wdHMnXSA9PSAxCiAgICBhc3NlcnQgc29ydGVkKGNhbmNlbGxlZCkgPT0gWydhcnRpY2xlLmh0bWwnLCAnZGF0YS9jb250ZW50L25ld3MuanNvbiddCgoKZGVmIHRlc3RfcGFyYWxsZWxfaHR0cF9jb3VudF9pc19ib3VuZGVkKCk6CiAgICBhY3RpdmUsIHBlYWsgPSAwLCAwCgogICAgYXN5bmMgZGVmIGZldGNoKHBhdGgpOgogICAgICAgIG5vbmxvY2FsIGFjdGl2ZSwgcGVhawogICAgICAgIGFjdGl2ZSArPSAxCiAgICAgICAgcGVhayA9IG1heChwZWFrLCBhY3RpdmUpCiAgICAgICAgdHJ5OgogICAgICAgICAgICBhd2FpdCBhc3luY2lvLnNsZWVwKDApCiAgICAgICAgICAgIHJldHVybiBiJ2N1cnJlbnQnCiAgICAgICAgZmluYWxseToKICAgICAgICAgICAgYWN0aXZlIC09IDEKCiAgICBwYXRocyA9IChWLklOREVYLCkgKyB0dXBsZShmJ2pzL3tudW1iZXJ9LmpzJyBmb3IgbnVtYmVyIGluIHJhbmdlKDIwKSkKICAgIHJlc3VsdCA9IGFzeW5jaW8ucnVuKFYudmVyaWZ5KGV4cGVjdGVkKHBhdGhzKSwgZmV0Y2gpKQogICAgYXNzZXJ0IHJlc3VsdFsnc3RhdHVzJ10gPT0gJ3ZlcmlmaWVkJwogICAgYXNzZXJ0IHBlYWsgPT0gVi5DT05DVVJSRU5DWSBhbmQgYWN0aXZlID09IDAKCgpkZWYgdGVzdF9leHRlcm5hbF9jYW5jZWxsYXRpb25fcHJvcGFnYXRlc19hbmRfZHJhaW5zX3dpdGhvdXRfYW5vdGhlcl9hdHRlbXB0KCk6CiAgICBhc3luYyBkZWYgc2NlbmFyaW8oKToKICAgICAgICBzdGFydGVkID0gYXN5bmNpby5FdmVudCgpCiAgICAgICAgYWN0aXZlLCBjYWxscyA9IDAsIFtdCgogICAgICAgIGFzeW5jIGRlZiBmZXRjaChwYXRoKToKICAgICAgICAgICAgbm9ubG9jYWwgYWN0aXZlCiAgICAgICAgICAgIGNhbGxzLmFwcGVuZChwYXRoKQogICAgICAgICAgICBpZiBwYXRoID09IFYuSU5ERVg6CiAgICAgICAgICAgICAgICByZXR1cm4gYidjdXJyZW50JwogICAgICAgICAgICBhY3RpdmUgKz0gMQogICAgICAgICAgICBpZiBhY3RpdmUgPT0gMjoKICAgICAgICAgICAgICAgIHN0YXJ0ZWQuc2V0KCkKICAgICAgICAgICAgdHJ5OgogICAgICAgICAgICAgICAgYXdhaXQgYXN5bmNpby5FdmVudCgpLndhaXQoKQogICAgICAgICAgICBmaW5hbGx5OgogICAgICAgICAgICAgICAgYWN0aXZlIC09IDEKCiAgICAgICAgdGFzayA9IGFzeW5jaW8uY3JlYXRlX3Rhc2soVi52ZXJpZnkoZXhwZWN0ZWQoKSwgZmV0Y2gpKQogICAgICAgIGF3YWl0IGFzeW5jaW8ud2FpdF9mb3Ioc3RhcnRlZC53YWl0KCksIHRpbWVvdXQ9MSkKICAgICAgICB0YXNrLmNhbmNlbCgpCiAgICAgICAgd2l0aCBweXRlc3QucmFpc2VzKGFzeW5jaW8uQ2FuY2VsbGVkRXJyb3IpOgogICAgICAgICAgICBhd2FpdCB0YXNrCiAgICAgICAgYXNzZXJ0IGFjdGl2ZSA9PSAwIGFuZCBjYWxscy5jb3VudChWLklOREVYKSA9PSAxIGFuZCBsZW4oY2FsbHMpID09IDMKICAgIGFzeW5jaW8ucnVuKHNjZW5hcmlvKCkpCgoKQHB5dGVzdC5tYXJrLnBhcmFtZXRyaXplKCdidWRnZXQnLCBbMCwgLTEsIFYuQlVER0VUX1NFQ09ORFMgKyAxXSkKZGVmIHRlc3RfaW52YWxpZF9vcl91bmJvdW5kZWRfcG9sbF9idWRnZXRfaXNfcmVqZWN0ZWQoYnVkZ2V0KToKICAgIGFzeW5jIGRlZiBmb3JiaWRkZW4ocGF0aCk6CiAgICAgICAgcmFpc2UgQXNzZXJ0aW9uRXJyb3IoJ3JlcXVlc3Qgd2FzIGlzc3VlZCcpCiAgICB3aXRoIHB5dGVzdC5yYWlzZXMoVmFsdWVFcnJvciwgbWF0Y2g9J2J1ZGdldCcpOgogICAgICAgIGFzeW5jaW8ucnVuKFYudmVyaWZ5KGV4cGVjdGVkKCksIGZvcmJpZGRlbiwgYnVkZ2V0PWJ1ZGdldCkpCgoKY2xhc3MgUmVzcG9uc2U6CiAgICBkZWYgX19pbml0X18oc2VsZiwgc3RhdHVzLCBib2R5KToKICAgICAgICBzZWxmLnN0YXR1cywgc2VsZi5ib2R5LCBzZWxmLmhlYWRlcnMgPSBzdGF0dXMsIGJvZHksIHt9CgogICAgYXN5bmMgZGVmIHJlYWQoc2VsZik6CiAgICAgICAgcmV0dXJuIHNlbGYuYm9keQoKICAgIGFzeW5jIGRlZiBfX2FlbnRlcl9fKHNlbGYpOgogICAgICAgIHJldHVybiBzZWxmCgogICAgYXN5bmMgZGVmIF9fYWV4aXRfXyhzZWxmLCAqYXJncyk6CiAgICAgICAgcGFzcwoKCmNsYXNzIFNlc3Npb246CiAgICBkZWYgX19pbml0X18oc2VsZiwgc3RhdHVzPTIwMCwgYm9keT1iJ2N1cnJlbnQnKToKICAgICAgICBzZWxmLnN0YXR1cywgc2VsZi5ib2R5LCBzZWxmLmNhbGxzID0gc3RhdHVzLCBib2R5LCBbXQoKICAgIGRlZiBnZXQoc2VsZiwgdXJsLCAqKmt3YXJncyk6CiAgICAgICAgc2VsZi5jYWxscy5hcHBlbmQoKHVybCwga3dhcmdzKSkKICAgICAgICByZXR1cm4gUmVzcG9uc2Uoc2VsZi5zdGF0dXMsIHNlbGYuYm9keSkKCgpkZWYgdGVzdF9saXZlX3JlYWRlcl9pc19maXhlZF9wdWJsaWNfZ2V0X3dpdGhfYm91bmRlZF90aW1lb3V0X2FuZF9jYWNoZV9rZXkoKToKICAgIHNlc3Npb24gPSBTZXNzaW9uKCkKICAgIGFzc2VydCBhc3luY2lvLnJ1bihWLnB1YmxpY19ieXRlcyhzZXNzaW9uLCBWLklOREVYLCAnYScgKiA0MCkpID09IGInY3VycmVudCcKICAgIHVybCwga3dhcmdzID0gc2Vzc2lvbi5jYWxsc1swXQogICAgYXNzZXJ0IHVybCA9PSBWLlNJVEUgKyBWLklOREVYICsgJz9wdWJsaWNhdGlvbl9zaGE9JyArICdhJyAqIDQwCiAgICBhc3NlcnQga3dhcmdzWyd0aW1lb3V0J10udG90YWwgPT0gVi5SRVFVRVNUX1NFQ09ORFMgYW5kIG5vdCBrd2FyZ3NbJ2FsbG93X3JlZGlyZWN0cyddCiAgICBhc3NlcnQga3dhcmdzWydoZWFkZXJzJ11bJ1VzZXItQWdlbnQnXS5zdGFydHN3aXRoKCdyc3MtbmV3cy9wdWJsaWNhdGlvbi1jaGVjaycpCgoKQHB5dGVzdC5tYXJrLnBhcmFtZXRyaXplKCdzdGF0dXMnLCBbNDAxLCA0MDMsIDQwNiwgNDI5LCA0NTFdKQpkZWYgdGVzdF9wdWJsaWNfZGVuaWFsX2lzX3Blcm1hbmVudF93aXRob3V0X3Jlc3BvbnNlX2JvZHlfbG9nZ2luZyhzdGF0dXMpOgogICAgc2Vzc2lvbiA9IFNlc3Npb24oc3RhdHVzLCBiJ3ByaXZhdGUgY2hhbGxlbmdlIGJvZHknKQogICAgd2l0aCBweXRlc3QucmFpc2VzKFYuUGVybWFuZW50RmFpbHVyZSkgYXMgY2F1Z2h0OgogICAgICAgIGFzeW5jaW8ucnVuKFYucHVibGljX2J5dGVzKHNlc3Npb24sIFYuSU5ERVgsICdhJyAqIDQwKSkKICAgIGFzc2VydCBzdHIoc3RhdHVzKSBpbiBzdHIoY2F1Z2h0LnZhbHVlKSBhbmQgJ3ByaXZhdGUgY2hhbGxlbmdlJyBub3QgaW4gc3RyKGNhdWdodC52YWx1ZSkKICAgIGFzc2VydCBsZW4oc2Vzc2lvbi5jYWxscykgPT0gMQoKCkBweXRlc3QubWFyay5wYXJhbWV0cml6ZSgnc3RhdHVzJywgWzQwNCwgNTAzXSkKZGVmIHRlc3RfZGVwbG95bWVudF9kZWxheV9vcl90cmFuc2llbnRfc3RhdHVzX2Nhbl9iZV9wb2xsZWQoc3RhdHVzKToKICAgIHdpdGggcHl0ZXN0LnJhaXNlcyhWYWx1ZUVycm9yLCBtYXRjaD1zdHIoc3RhdHVzKSkgYXMgY2F1Z2h0OgogICAgICAgIGFzeW5jaW8ucnVuKFYucHVibGljX2J5dGVzKFNlc3Npb24oc3RhdHVzKSwgVi5JTkRFWCwgJ2EnICogNDApKQogICAgYXNzZXJ0IG5vdCBpc2luc3RhbmNlKGNhdWdodC52YWx1ZSwgVi5QZXJtYW5lbnRGYWlsdXJlKQoKCmRlZiB0ZXN0X3Rsc19mYWlsdXJlX2lzX3Blcm1hbmVudF93aXRob3V0X3JlbGF4aW5nX3ZlcmlmaWNhdGlvbigpOgogICAgY2xhc3MgVExTRmFpbHVyZShTZXNzaW9uKToKICAgICAgICBkZWYgZ2V0KHNlbGYsIHVybCwgKiprd2FyZ3MpOgogICAgICAgICAgICBzZWxmLmNhbGxzLmFwcGVuZCgodXJsLCBrd2FyZ3MpKQogICAgICAgICAgICByYWlzZSBzc2wuU1NMQ2VydFZlcmlmaWNhdGlvbkVycm9yKCdpbnZhbGlkIGNlcnRpZmljYXRlJykKICAgIHNlc3Npb24gPSBUTFNGYWlsdXJlKCkKICAgIHdpdGggcHl0ZXN0LnJhaXNlcyhWLlBlcm1hbmVudEZhaWx1cmUsIG1hdGNoPSdTU0xDZXJ0VmVyaWZpY2F0aW9uRXJyb3InKToKICAgICAgICBhc3luY2lvLnJ1bihWLnB1YmxpY19ieXRlcyhzZXNzaW9uLCBWLklOREVYLCAnYScgKiA0MCkpCiAgICBhc3NlcnQgbGVuKHNlc3Npb24uY2FsbHMpID09IDEKCgpkZWYgdGVzdF9wcml2YXRlX3JlZGlyZWN0X2lzX3JlamVjdGVkX3dpdGhvdXRfY29udGFjdGluZ190YXJnZXQoKToKICAgIGNsYXNzIFJlZGlyZWN0KFNlc3Npb24pOgogICAgICAgIGRlZiBnZXQoc2VsZiwgdXJsLCAqKmt3YXJncyk6CiAgICAgICAgICAgIHNlbGYuY2FsbHMuYXBwZW5kKCh1cmwsIGt3YXJncykpCiAgICAgICAgICAgIHJlc3BvbnNlID0gUmVzcG9uc2UoMzAyLCBiJycpCiAgICAgICAgICAgIHJlc3BvbnNlLmhlYWRlcnMgPSB7J0xvY2F0aW9uJzogJ2h0dHA6Ly8xMjcuMC4wLjEvcHJpdmF0ZSd9CiAgICAgICAgICAgIHJldHVybiByZXNwb25zZQogICAgc2Vzc2lvbiA9IFJlZGlyZWN0KCkKICAgIHdpdGggcHl0ZXN0LnJhaXNlcyhWLlBlcm1hbmVudEZhaWx1cmUsIG1hdGNoPSdVbnNhZmVEZXN0aW5hdGlvbicpOgogICAgICAgIGFzeW5jaW8ucnVuKFYucHVibGljX2J5dGVzKHNlc3Npb24sIFYuSU5ERVgsICdhJyAqIDQwKSkKICAgIGFzc2VydCBsZW4oc2Vzc2lvbi5jYWxscykgPT0gMQoKCmRlZiB0ZXN0X3Jlc3BvbnNlX3NpemVfZ3VhcmRfaXNfaW5fdGhlX2xpdmVfcmVhZGVyKG1vbmtleXBhdGNoKToKICAgIGFzeW5jIGRlZiBvdmVyc2l6ZWQoKmFyZ3MpOgogICAgICAgIHJhaXNlIFYuVW5zYWZlRGVzdGluYXRpb24oJ3B1Ymxpc2hlciByZXNwb25zZSBleGNlZWRzIHNpemUgbGltaXQnKQogICAgbW9ua2V5cGF0Y2guc2V0YXR0cihWLCAncmVhZF9wdWJsaWNfYm9keScsIG92ZXJzaXplZCkKICAgIHdpdGggcHl0ZXN0LnJhaXNlcyhWLlBlcm1hbmVudEZhaWx1cmUsIG1hdGNoPSdVbnNhZmVEZXN0aW5hdGlvbicpOgogICAgICAgIGFzeW5jaW8ucnVuKFYucHVibGljX2J5dGVzKFNlc3Npb24oKSwgVi5JTkRFWCwgJ2EnICogNDApKQoKCkBweXRlc3QubWFyay5wYXJhbWV0cml6ZSgnYXV0b2NybGYnLCBbJ2ZhbHNlJywgJ3RydWUnXSkKZGVmIHRlc3RfZXhwZWN0ZWRfaGFzaGVzX2FuZF9zYW1wbGVzX2NvbWVfZnJvbV9jb21taXRfbm90X2RpcnR5X3dvcmt0cmVlKHRtcF9wYXRoLCBhdXRvY3JsZik6CiAgICBhcnRpY2xlcyA9IFt7J2lkJzogJ25ld3MxJywgJ3N1bW1hcnlfZXZpZGVuY2UnOiBbeydxdW90ZSc6ICflhazplosnfV0sICdjb250ZW50X3F1YWxpdHknOiB7J2ZhbGxiYWNrJzogJ25vbmUnfX0sCiAgICAgICAgICAgICAgICB7J2lkJzogJ25ld3MyJywgJ2NvbnRlbnRfcXVhbGl0eSc6IHsnZmFsbGJhY2snOiAnbm9uZSd9fSwKICAgICAgICAgICAgICAgIHsnaWQnOiAnbmV3czMnLCAnY29udGVudF9xdWFsaXR5JzogeydmYWxsYmFjayc6ICdub25lJ319LAogICAgICAgICAgICAgICAgeydpZCc6ICduZXdzNCcsICdldmlkZW5jZV9zdGF0dXMnOiAncGFydGlhbCcsICdjb250ZW50X3F1YWxpdHknOiB7J2ZhbGxiYWNrJzogJ3Jzcy1ibG9ja2VkJ319XSArIFsKICAgICAgICAgICAgICAgIHsnaWQnOiBmJ25ld3N7aX0nfSBmb3IgaSBpbiByYW5nZSg1LCAxMildCiAgICBwYXlsb2FkID0geydzY2hlbWFfdmVyc2lvbic6IDIsICdhcnRpY2xlcyc6IGFydGljbGVzLAogICAgICAgICAgICAgICAnc291cmNlcyc6IHsn5rOV5bqt57eaJzogeydmZXRjaF9zdGF0dXMnOiAnc3VjY2VzcycsICdmcmVzaF9jb3VudCc6IDV9fX0KICAgIGZpbGVzID0ge3BhdGg6IGInY29tbWl0dGVkXG5zZWNvbmQgbGluZVxuJyBmb3IgcGF0aCBpbiBWLkNPUkVfUEFUSFN9CiAgICBmaWxlc1snZGF0YS9hcnRpY2xlcy5qc29uJ10gPSBqc29uLmR1bXBzKHBheWxvYWQsIGVuc3VyZV9hc2NpaT1GYWxzZSkuZW5jb2RlKCd1dGYtOCcpCiAgICBmb3IgYXJ0aWNsZSBpbiBhcnRpY2xlczoKICAgICAgICBmaWxlc1snZGF0YS9jb250ZW50LycgKyBhcnRpY2xlWydpZCddICsgJy5qc29uJ10gPSBiJ3B1YmxpYyBib2R5JwogICAgZm9yIHBhdGgsIHJhdyBpbiBmaWxlcy5pdGVtcygpOgogICAgICAgIHRhcmdldCA9IHRtcF9wYXRoIC8gJ2RvY3MnIC8gcGF0aAogICAgICAgIHRhcmdldC5wYXJlbnQubWtkaXIocGFyZW50cz1UcnVlLCBleGlzdF9vaz1UcnVlKQogICAgICAgIHRhcmdldC53cml0ZV9ieXRlcyhyYXcpCiAgICBnaXQgPSBWLl9naXQodG1wX3BhdGgpCiAgICBzdWJwcm9jZXNzLnJ1bihnaXQgKyBbJ2luaXQnLCAnLXEnXSwgY2hlY2s9VHJ1ZSwgY2FwdHVyZV9vdXRwdXQ9VHJ1ZSkKICAgIHN1YnByb2Nlc3MucnVuKGdpdCArIFsnYWRkJywgJ2RvY3MnXSwgY2hlY2s9VHJ1ZSwgY2FwdHVyZV9vdXRwdXQ9VHJ1ZSkKICAgIHN1YnByb2Nlc3MucnVuKGdpdCArIFsnLWMnLCAndXNlci5uYW1lPUZpeHR1cmUnLCAnLWMnLCAndXNlci5lbWFpbD1maXh0dXJlQGV4YW1wbGUuaW52YWxpZCcsCiAgICAgICAgICAgICAgICAgICAgICAgICAnY29tbWl0JywgJy1xbScsICdmaXh0dXJlJ10sIGNoZWNrPVRydWUsIGNhcHR1cmVfb3V0cHV0PVRydWUpCiAgICByZXZpc2lvbiA9IHN1YnByb2Nlc3MuY2hlY2tfb3V0cHV0KGdpdCArIFsncmV2LXBhcnNlJywgJ0hFQUQnXSwgdGV4dD1UcnVlLCBlbmNvZGluZz0ndXRmLTgnKS5zdHJpcCgpCiAgICBzdWJwcm9jZXNzLnJ1bihnaXQgKyBbJ2NvbmZpZycsICdjb3JlLmF1dG9jcmxmJywgYXV0b2NybGZdLCBjaGVjaz1UcnVlLCBjYXB0dXJlX291dHB1dD1UcnVlKQogICAgc3VicHJvY2Vzcy5ydW4oZ2l0ICsgWydjb25maWcnLCAnY29yZS5lb2wnLCAnY3JsZiddLCBjaGVjaz1UcnVlLCBjYXB0dXJlX291dHB1dD1UcnVlKQogICAgKHRtcF9wYXRoIC8gJ2RvY3MvYXJ0aWNsZS5odG1sJykud3JpdGVfYnl0ZXMoYid1bmNvbW1pdHRlZCcpCiAgICBoYXNoZXMsIGhlYWx0aCA9IFYuZXhwZWN0ZWRfc25hcHNob3QodG1wX3BhdGgsIHJldmlzaW9uKQogICAgYXNzZXJ0IGhhc2hlc1snYXJ0aWNsZS5odG1sJ10gPT0gVi5kaWdlc3QoYidjb21taXR0ZWRcbnNlY29uZCBsaW5lXG4nKQogICAgYXNzZXJ0IHN1YnByb2Nlc3MuY2hlY2tfb3V0cHV0KGdpdCArIFsnY29uZmlnJywgJ2NvcmUuYXV0b2NybGYnXSwgdGV4dD1UcnVlKS5zdHJpcCgpID09IGF1dG9jcmxmCiAgICBhc3NlcnQgc3VicHJvY2Vzcy5jaGVja19vdXRwdXQoZ2l0ICsgWydjb25maWcnLCAnY29yZS5lb2wnXSwgdGV4dD1UcnVlKS5zdHJpcCgpID09ICdjcmxmJwogICAgYXNzZXJ0IHtwYXRoIGZvciBwYXRoIGluIGhhc2hlcyBpZiBwYXRoLnN0YXJ0c3dpdGgoJ2RhdGEvY29udGVudC8nKX0gPT0gewogICAgICAgICdkYXRhL2NvbnRlbnQvbmV3czEuanNvbicsICdkYXRhL2NvbnRlbnQvbmV3czIuanNvbicsICdkYXRhL2NvbnRlbnQvbmV3czMuanNvbicsICdkYXRhL2NvbnRlbnQvbmV3czQuanNvbid9CiAgICBhc3NlcnQgaGVhbHRoWyfms5Xluq3nt5onXVsnZnJlc2hfY291bnQnXSA9PSA1CgoKQHB5dGVzdC5tYXJrLnBhcmFtZXRyaXplKCdyZXZpc2lvbicsIFsnSEVBRCcsICctLWFsbCcsICdhJyAqIDM5LCAnYScgKiA0MSwgJ2EnICogNDAgKyAnXiddKQpkZWYgdGVzdF9yZXZpc2lvbl9vcHRpb25zX29yX3N5bWJvbGljX3JlZnNfYXJlX3JlamVjdGVkX2JlZm9yZV9naXQodG1wX3BhdGgsIHJldmlzaW9uKToKICAgIHdpdGggcHl0ZXN0LnJhaXNlcyhWYWx1ZUVycm9yLCBtYXRjaD0nZnVsbCBsb3dlcmNhc2UgY29tbWl0IFNIQScpOgogICAgICAgIFYuZXhwZWN0ZWRfc25hcHNob3QodG1wX3BhdGgsIHJldmlzaW9uKQoKCmRlZiB0ZXN0X3Vuc2FmZV9hcnRpY2xlX2lkX25ldmVyX2JlY29tZXNfYV9naXRfb3JfcmVtb3RlX3BhdGgodG1wX3BhdGgsIG1vbmtleXBhdGNoKToKICAgIGNhbGxzID0gW10KCiAgICBkZWYgZ2l0KCphcmdzLCAqKmt3YXJncyk6CiAgICAgICAgY2FsbHMuYXBwZW5kKGFyZ3NbMF0pCiAgICAgICAgaWYgJ2NhdC1maWxlJyBpbiBhcmdzWzBdOgogICAgICAgICAgICByYXcgPSBiJ3sic2NoZW1hX3ZlcnNpb24iOjIsImFydGljbGVzIjpbeyJpZCI6Ii4uLy4uLy5lbnYifV19JwogICAgICAgICAgICByZXR1cm4gKCdhJyAqIDQwICsgJyBibG9iICcgKyBzdHIobGVuKHJhdykpICsgJ1xuJykuZW5jb2RlKCkKICAgICAgICByZXR1cm4gYid7InNjaGVtYV92ZXJzaW9uIjoyLCJhcnRpY2xlcyI6W3siaWQiOiIuLi8uLi8uZW52In1dfScKICAgIG1vbmtleXBhdGNoLnNldGF0dHIoVi5zdWJwcm9jZXNzLCAnY2hlY2tfb3V0cHV0JywgZ2l0KQogICAgd2l0aCBweXRlc3QucmFpc2VzKFZhbHVlRXJyb3IsIG1hdGNoPSdzYWZlIGFydGljbGUgaWRlbnRpdGllcycpOgogICAgICAgIFYuZXhwZWN0ZWRfc25hcHNob3QodG1wX3BhdGgsICdhJyAqIDQwKQogICAgYXNzZXJ0IGxlbihjYWxscykgPT0gMiBhbmQgY2FsbHNbMV1bLTFdLmVuZHN3aXRoKCc6ZG9jcy9kYXRhL2FydGljbGVzLmpzb24nKQogICAgYXNzZXJ0IG5vdCBhbnkoJ2FyY2hpdmUnIGluIGNhbGwgZm9yIGNhbGwgaW4gY2FsbHMpCgoKZGVmIHRlc3Rfd29ya2Zsb3dfdmVyaWZpY2F0aW9uX3ByZWNlZGVzX2hlYXJ0YmVhdF9hbmRfcHJlc2VydmVzX2V4aXN0aW5nX3NjaGVkdWxlKCk6CiAgICB0ZXh0ID0gKFBhdGgoX19maWxlX18pLnJlc29sdmUoKS5wYXJlbnRzWzFdIC8gJy5naXRodWIvd29ya2Zsb3dzL3VwZGF0ZS55bWwnKS5yZWFkX3RleHQoZW5jb2Rpbmc9J3V0Zi04JykKICAgIGFzc2VydCB0ZXh0LmluZGV4KCctIG5hbWU6IENvbW1pdCAmIHB1c2ggaWYgY2hhbmdlZCcpIDwgdGV4dC5pbmRleCgnLSBuYW1lOiBWZXJpZnkgcHVibGljIFBhZ2VzIHB1YmxpY2F0aW9uJykgPCB0ZXh0LmluZGV4KCctIG5hbWU6IERhaWx5IGhlYXJ0YmVhdCcpCiAgICB2ZXJpZnkgPSB0ZXh0LnNwbGl0KCctIG5hbWU6IFZlcmlmeSBwdWJsaWMgUGFnZXMgcHVibGljYXRpb24nLCAxKVsxXS5zcGxpdCgnLSBuYW1lOicsIDEpWzBdCiAgICBhc3NlcnQgJ3N0ZXBzLnB1YmxpY2F0aW9uLm91dHB1dHMucmV2aXNpb24nIGluIHZlcmlmeSBhbmQgJ3B5dGhvbiB0b29scy92ZXJpZnlfcHVibGljYXRpb24ucHknIGluIHZlcmlmeQogICAgYXNzZXJ0ICJNSU5JTUFYX0FQSV9LRVk6ICcnIiBpbiB2ZXJpZnkgYW5kICJOVEZZX1RPS0VOOiAnJyIgaW4gdmVyaWZ5CiAgICBhc3NlcnQgJ2J1aWxkLnB5JyBub3QgaW4gdmVyaWZ5IGFuZCAnd29ya2Zsb3cgcnVuJyBub3QgaW4gdmVyaWZ5CiAgICBhc3NlcnQgJ2Nyb246ICIqLzIwICogKiAqICoiJyBpbiB0ZXh0IGFuZCAnY2FuY2VsLWluLXByb2dyZXNzOiBmYWxzZScgaW4gdGV4dAogICAgYXNzZXJ0ICd0aW1lb3V0LW1pbnV0ZXM6IDI1JyBpbiB0ZXh0CgoKZGVmIHRlc3RfY2xpX3dyaXRlc191dGY4X3JlcG9ydF9hbmRfc3VtbWFyeV93aXRob3V0X3B1Ymxpc2hpbmcodG1wX3BhdGgsIG1vbmtleXBhdGNoKToKICAgIG91dCwgc3VtbWFyeSA9IHRtcF9wYXRoIC8gJ3Jlc3VsdC5qc29uJywgdG1wX3BhdGggLyAnc3VtbWFyeS5tZCcKCiAgICBhc3luYyBkZWYgY2hlY2tlZChyZXBvLCByZXZpc2lvbik6CiAgICAgICAgcmV0dXJuIHsnc3RhdHVzJzogJ3ZlcmlmaWVkJywgJ3JldmlzaW9uJzogcmV2aXNpb24sICdhdHRlbXB0cyc6IDEsCiAgICAgICAgICAgICAgICAnY2hlY2tlZF9maWxlcyc6IFtWLklOREVYXSwgJ3NvdXJjZV9oZWFsdGgnOiB7J+azleW6ree3mic6IHsnZnJlc2hfY291bnQnOiA1fX19CiAgICBtb25rZXlwYXRjaC5zZXRhdHRyKFYsICd2ZXJpZnlfcHVibGljYXRpb24nLCBjaGVja2VkKQogICAgbW9ua2V5cGF0Y2guc2V0YXR0cihWLnN5cywgJ2FyZ3YnLCBbJ3ZlcmlmeV9wdWJsaWNhdGlvbicsICctLXJlcG8nLCBzdHIodG1wX3BhdGgpLCAnLS1yZXZpc2lvbicsICdhJyAqIDQwLCAnLS1yZXN1bHQnLCBzdHIob3V0KV0pCiAgICBtb25rZXlwYXRjaC5zZXRlbnYoJ0dJVEhVQl9TVEVQX1NVTU1BUlknLCBzdHIoc3VtbWFyeSkpCiAgICBhc3NlcnQgVi5tYWluKCkgPT0gMAogICAgYXNzZXJ0ICfms5Xluq3nt5onIGluIG91dC5yZWFkX3RleHQoZW5jb2Rpbmc9J3V0Zi04JykKICAgIGFzc2VydCAnKip2ZXJpZmllZCoqJyBpbiBzdW1tYXJ5LnJlYWRfdGV4dChlbmNvZGluZz0ndXRmLTgnKQoKCmRlZiB0ZXN0X2NsaV9mYWlsdXJlX3JlbWFpbnNfdW52ZXJpZmllZF9hbmRfZG9lc19ub3RfZHVtcF9leGNlcHRpb25fYm9keSh0bXBfcGF0aCwgbW9ua2V5cGF0Y2gpOgogICAgb3V0ID0gdG1wX3BhdGggLyAncmVzdWx0Lmpzb24nCgogICAgYXN5bmMgZGVmIGZhaWxlZCgqYXJncyk6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigncHJpdmF0ZSBib2R5IG11c3Qgbm90IGJlIGxvZ2dlZCcpCiAgICBtb25rZXlwYXRjaC5zZXRhdHRyKFYsICd2ZXJpZnlfcHVibGljYXRpb24nLCBmYWlsZWQpCiAgICBtb25rZXlwYXRjaC5zZXRhdHRyKFYuc3lzLCAnYXJndicsIFsndmVyaWZ5X3B1YmxpY2F0aW9uJywgJy0tcmVwbycsIHN0cih0bXBfcGF0aCksICctLXJldmlzaW9uJywgJ2EnICogNDAsICctLXJlc3VsdCcsIHN0cihvdXQpXSkKICAgIG1vbmtleXBhdGNoLmRlbGVudignR0lUSFVCX1NURVBfU1VNTUFSWScsIHJhaXNpbmc9RmFsc2UpCiAgICBhc3NlcnQgVi5tYWluKCkgPT0gMQogICAgcmF3ID0gb3V0LnJlYWRfdGV4dChlbmNvZGluZz0ndXRmLTgnKQogICAgYXNzZXJ0ICcic3RhdHVzIjogInVudmVyaWZpZWQiJyBpbiByYXcgYW5kICdwcml2YXRlIGJvZHknIG5vdCBpbiByYXcK
+"""Deterministic deployment-loop regressions: no live HTTP or paid calls."""
+import asyncio
+import json
+import os
+import ssl
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tools import verify_publication as V
+
+
+def test_default_head_verification_survives_checkout_owner_mismatch_without_persistent_trust(tmp_path, monkeypatch):
+    repo = tmp_path / 'checkout'
+    subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+    subprocess.run(['git', '-C', str(repo), '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                    'commit', '--allow-empty', '-qm', 'fixture'], check=True)
+    revision = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'HEAD'], text=True).strip()
+    config_before = (repo / '.git/config').read_bytes()
+    monkeypatch.setenv('GIT_TEST_ASSUME_DIFFERENT_OWNER', '1')
+    # Isolate only the fixture subprocesses from hosted image trust defaults.
+    monkeypatch.setenv('GIT_CONFIG_GLOBAL', os.devnull)
+    monkeypatch.setenv('GIT_CONFIG_NOSYSTEM', '1')
+    monkeypatch.delenv('GIT_CONFIG_COUNT', raising=False)
+    monkeypatch.delenv('GIT_CONFIG_PARAMETERS', raising=False)
+    naked = subprocess.run(['git', '-C', str(repo), 'rev-parse', 'HEAD'], capture_output=True)
+    assert naked.returncode != 0 and b'dubious ownership' in naked.stderr
+
+    async def checked(selected, exact):
+        assert selected == repo.resolve() and exact == revision
+        return {'status': 'verified', 'revision': exact, 'attempts': 1, 'checked_files': []}
+
+    monkeypatch.setattr(V, 'verify_publication', checked)
+    out = tmp_path / 'verification.json'
+    monkeypatch.setattr(V.sys, 'argv', ['verify_publication', '--repo', str(repo), '--result', str(out)])
+    assert V.main() == 0
+    assert json.loads(out.read_text(encoding='utf-8'))['revision'] == revision
+    assert (repo / '.git/config').read_bytes() == config_before
+    workflow = Path('.github/workflows/update.yml').read_text(encoding='utf-8')
+    prior = workflow.split('- name: Verify prior publication before paid collection', 1)[1].split('- name:', 1)[0]
+    assert 'git rev-parse' not in prior and 'python tools/verify_publication.py --result' in prior
+
+
+class Clock:
+    def __init__(self):
+        self.value = 0
+        self.delays = []
+
+    def now(self):
+        return self.value
+
+    async def sleep(self, delay):
+        self.delays.append(delay)
+        self.value += delay
+
+
+def expected(paths=(V.INDEX, 'article.html', 'data/content/news.json')):
+    return {path: V.digest(b'current') for path in paths}
+
+
+def test_delayed_index_polls_with_backoff_then_checks_remaining_files():
+    clock, calls = Clock(), []
+
+    async def fetch(path):
+        calls.append(path)
+        return b'old' if path == V.INDEX and calls.count(path) < 3 else b'current'
+
+    result = asyncio.run(V.verify(expected(), fetch, clock=clock.now, sleep=clock.sleep))
+    assert result['status'] == 'verified' and result['attempts'] == 3
+    assert calls[:3] == [V.INDEX] * 3
+    assert set(calls[3:]) == {'article.html', 'data/content/news.json'}
+    assert clock.delays == [5, 10]
+
+
+def test_stale_sidecar_cannot_report_verified_and_retries_are_finite():
+    clock, calls = Clock(), []
+
+    async def fetch(path):
+        calls.append(path)
+        return b'old body' if path.endswith('/news.json') else b'current'
+
+    result = asyncio.run(V.verify(expected(), fetch, clock=clock.now, sleep=clock.sleep))
+    assert result['status'] == 'unverified' and result['checked_files'] == []
+    assert result['attempts'] <= V.MAX_ATTEMPTS
+    assert 'news.json' in result['reason']
+    assert 89 <= sum(clock.delays) <= V.BUDGET_SECONDS
+
+
+def test_denial_wins_over_simultaneous_stale_asset_and_stops_polling():
+    clock = Clock()
+
+    async def fetch(path):
+        if path == 'article.html':
+            return b'old'
+        if path.endswith('/news.json'):
+            raise V.PermanentFailure('sidecar: HTTP 403')
+        return b'current'
+
+    result = asyncio.run(V.verify(expected(), fetch, clock=clock.now, sleep=clock.sleep))
+    assert result['status'] == 'unverified' and result['attempts'] == 1
+    assert result['reason'] == 'sidecar: HTTP 403' and clock.delays == []
+
+
+def test_overall_deadline_cancels_and_drains_pending_http_tasks():
+    cancelled = []
+
+    async def fetch(path):
+        if path == V.INDEX:
+            return b'current'
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.append(path)
+
+    result = asyncio.run(V.verify(expected(), fetch, budget=0.02))
+    assert result['status'] == 'unverified' and result['attempts'] == 1
+    assert sorted(cancelled) == ['article.html', 'data/content/news.json']
+
+
+def test_parallel_http_count_is_bounded():
+    active, peak = 0, 0
+
+    async def fetch(path):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        try:
+            await asyncio.sleep(0)
+            return b'current'
+        finally:
+            active -= 1
+
+    paths = (V.INDEX,) + tuple(f'js/{number}.js' for number in range(20))
+    result = asyncio.run(V.verify(expected(paths), fetch))
+    assert result['status'] == 'verified'
+    assert peak == V.CONCURRENCY and active == 0
+
+
+def test_external_cancellation_propagates_and_drains_without_another_attempt():
+    async def scenario():
+        started = asyncio.Event()
+        active, calls = 0, []
+
+        async def fetch(path):
+            nonlocal active
+            calls.append(path)
+            if path == V.INDEX:
+                return b'current'
+            active += 1
+            if active == 2:
+                started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                active -= 1
+
+        task = asyncio.create_task(V.verify(expected(), fetch))
+        await asyncio.wait_for(started.wait(), timeout=1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert active == 0 and calls.count(V.INDEX) == 1 and len(calls) == 3
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize('budget', [0, -1, V.BUDGET_SECONDS + 1])
+def test_invalid_or_unbounded_poll_budget_is_rejected(budget):
+    async def forbidden(path):
+        raise AssertionError('request was issued')
+    with pytest.raises(ValueError, match='budget'):
+        asyncio.run(V.verify(expected(), forbidden, budget=budget))
+
+
+class Response:
+    def __init__(self, status, body):
+        self.status, self.body, self.headers = status, body, {}
+
+    async def read(self):
+        return self.body
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        pass
+
+
+class Session:
+    def __init__(self, status=200, body=b'current'):
+        self.status, self.body, self.calls = status, body, []
+
+    def get(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        return Response(self.status, self.body)
+
+
+def test_live_reader_is_fixed_public_get_with_bounded_timeout_and_cache_key():
+    session = Session()
+    assert asyncio.run(V.public_bytes(session, V.INDEX, 'a' * 40)) == b'current'
+    url, kwargs = session.calls[0]
+    assert url == V.SITE + V.INDEX + '?publication_sha=' + 'a' * 40
+    assert kwargs['timeout'].total == V.REQUEST_SECONDS and not kwargs['allow_redirects']
+    assert kwargs['headers']['User-Agent'].startswith('rss-news/publication-check')
+
+
+@pytest.mark.parametrize('status', [401, 403, 406, 429, 451])
+def test_public_denial_is_permanent_without_response_body_logging(status):
+    session = Session(status, b'private challenge body')
+    with pytest.raises(V.PermanentFailure) as caught:
+        asyncio.run(V.public_bytes(session, V.INDEX, 'a' * 40))
+    assert str(status) in str(caught.value) and 'private challenge' not in str(caught.value)
+    assert len(session.calls) == 1
+
+
+@pytest.mark.parametrize('status', [404, 503])
+def test_deployment_delay_or_transient_status_can_be_polled(status):
+    with pytest.raises(ValueError, match=str(status)) as caught:
+        asyncio.run(V.public_bytes(Session(status), V.INDEX, 'a' * 40))
+    assert not isinstance(caught.value, V.PermanentFailure)
+
+
+def test_tls_failure_is_permanent_without_relaxing_verification():
+    class TLSFailure(Session):
+        def get(self, url, **kwargs):
+            self.calls.append((url, kwargs))
+            raise ssl.SSLCertVerificationError('invalid certificate')
+    session = TLSFailure()
+    with pytest.raises(V.PermanentFailure, match='SSLCertVerificationError'):
+        asyncio.run(V.public_bytes(session, V.INDEX, 'a' * 40))
+    assert len(session.calls) == 1
+
+
+def test_private_redirect_is_rejected_without_contacting_target():
+    class Redirect(Session):
+        def get(self, url, **kwargs):
+            self.calls.append((url, kwargs))
+            response = Response(302, b'')
+            response.headers = {'Location': 'http://127.0.0.1/private'}
+            return response
+    session = Redirect()
+    with pytest.raises(V.PermanentFailure, match='UnsafeDestination'):
+        asyncio.run(V.public_bytes(session, V.INDEX, 'a' * 40))
+    assert len(session.calls) == 1
+
+
+def test_response_size_guard_is_in_the_live_reader(monkeypatch):
+    async def oversized(*args):
+        raise V.UnsafeDestination('publisher response exceeds size limit')
+    monkeypatch.setattr(V, 'read_public_body', oversized)
+    with pytest.raises(V.PermanentFailure, match='UnsafeDestination'):
+        asyncio.run(V.public_bytes(Session(), V.INDEX, 'a' * 40))
+
+
+@pytest.mark.parametrize('autocrlf', ['false', 'true'])
+def test_expected_hashes_and_samples_come_from_commit_not_dirty_worktree(tmp_path, autocrlf):
+    articles = [{'id': 'news1', 'summary_evidence': [{'quote': '公開'}], 'content_quality': {'fallback': 'none'}},
+                {'id': 'news2', 'content_quality': {'fallback': 'none'}},
+                {'id': 'news3', 'content_quality': {'fallback': 'none'}},
+                {'id': 'news4', 'evidence_status': 'partial', 'content_quality': {'fallback': 'rss-blocked'}}] + [
+                {'id': f'news{i}'} for i in range(5, 12)]
+    payload = {'schema_version': 2, 'articles': articles,
+               'sources': {'法庭線': {'fetch_status': 'success', 'fresh_count': 5}}}
+    files = {path: b'committed\nsecond line\n' for path in V.CORE_PATHS}
+    files['data/articles.json'] = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+    for article in articles:
+        files['data/content/' + article['id'] + '.json'] = b'public body'
+    for path, raw in files.items():
+        target = tmp_path / 'docs' / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(raw)
+    git = V._git(tmp_path)
+    subprocess.run(git + ['init', '-q'], check=True, capture_output=True)
+    subprocess.run(git + ['add', 'docs'], check=True, capture_output=True)
+    subprocess.run(git + ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                         'commit', '-qm', 'fixture'], check=True, capture_output=True)
+    revision = subprocess.check_output(git + ['rev-parse', 'HEAD'], text=True, encoding='utf-8').strip()
+    subprocess.run(git + ['config', 'core.autocrlf', autocrlf], check=True, capture_output=True)
+    subprocess.run(git + ['config', 'core.eol', 'crlf'], check=True, capture_output=True)
+    (tmp_path / 'docs/article.html').write_bytes(b'uncommitted')
+    hashes, health = V.expected_snapshot(tmp_path, revision)
+    assert hashes['article.html'] == V.digest(b'committed\nsecond line\n')
+    assert subprocess.check_output(git + ['config', 'core.autocrlf'], text=True).strip() == autocrlf
+    assert subprocess.check_output(git + ['config', 'core.eol'], text=True).strip() == 'crlf'
+    assert {path for path in hashes if path.startswith('data/content/')} == {
+        'data/content/news1.json', 'data/content/news2.json', 'data/content/news3.json', 'data/content/news4.json'}
+    assert health['法庭線']['fresh_count'] == 5
+
+
+@pytest.mark.parametrize('revision', ['HEAD', '--all', 'a' * 39, 'a' * 41, 'a' * 40 + '^'])
+def test_revision_options_or_symbolic_refs_are_rejected_before_git(tmp_path, revision):
+    with pytest.raises(ValueError, match='full lowercase commit SHA'):
+        V.expected_snapshot(tmp_path, revision)
+
+
+def test_unsafe_article_id_never_becomes_a_git_or_remote_path(tmp_path, monkeypatch):
+    calls = []
+
+    def git(*args, **kwargs):
+        calls.append(args[0])
+        if 'cat-file' in args[0]:
+            raw = b'{"schema_version":2,"articles":[{"id":"../../.env"}]}'
+            return ('a' * 40 + ' blob ' + str(len(raw)) + '\n').encode()
+        return b'{"schema_version":2,"articles":[{"id":"../../.env"}]}'
+    monkeypatch.setattr(V.subprocess, 'check_output', git)
+    with pytest.raises(ValueError, match='safe article identities'):
+        V.expected_snapshot(tmp_path, 'a' * 40)
+    assert len(calls) == 2 and calls[1][-1].endswith(':docs/data/articles.json')
+    assert not any('archive' in call for call in calls)
+
+
+def test_workflow_verification_precedes_heartbeat_and_preserves_existing_schedule():
+    text = (Path(__file__).resolve().parents[1] / '.github/workflows/update.yml').read_text(encoding='utf-8')
+    assert text.index('- name: Commit & push if changed') < text.index('- name: Verify public Pages publication') < text.index('- name: Daily heartbeat')
+    verify = text.split('- name: Verify public Pages publication', 1)[1].split('- name:', 1)[0]
+    assert 'steps.publication.outputs.revision' in verify and 'python tools/verify_publication.py' in verify
+    assert "MINIMAX_API_KEY: ''" in verify and "NTFY_TOKEN: ''" in verify
+    assert 'build.py' not in verify and 'workflow run' not in verify
+    assert 'cron: "*/20 * * * *"' in text and 'cancel-in-progress: false' in text
+    assert 'timeout-minutes: 25' in text
+
+
+def test_cli_writes_utf8_report_and_summary_without_publishing(tmp_path, monkeypatch):
+    out, summary = tmp_path / 'result.json', tmp_path / 'summary.md'
+
+    async def checked(repo, revision):
+        return {'status': 'verified', 'revision': revision, 'attempts': 1,
+                'checked_files': [V.INDEX], 'source_health': {'法庭線': {'fresh_count': 5}}}
+    monkeypatch.setattr(V, 'verify_publication', checked)
+    monkeypatch.setattr(V.sys, 'argv', ['verify_publication', '--repo', str(tmp_path), '--revision', 'a' * 40, '--result', str(out)])
+    monkeypatch.setenv('GITHUB_STEP_SUMMARY', str(summary))
+    assert V.main() == 0
+    assert '法庭線' in out.read_text(encoding='utf-8')
+    assert '**verified**' in summary.read_text(encoding='utf-8')
+
+
+def test_cli_failure_remains_unverified_and_does_not_dump_exception_body(tmp_path, monkeypatch):
+    out = tmp_path / 'result.json'
+
+    async def failed(*args):
+        raise ValueError('private body must not be logged')
+    monkeypatch.setattr(V, 'verify_publication', failed)
+    monkeypatch.setattr(V.sys, 'argv', ['verify_publication', '--repo', str(tmp_path), '--revision', 'a' * 40, '--result', str(out)])
+    monkeypatch.delenv('GITHUB_STEP_SUMMARY', raising=False)
+    assert V.main() == 1
+    raw = out.read_text(encoding='utf-8')
+    assert '"status": "unverified"' in raw and 'private body' not in raw
