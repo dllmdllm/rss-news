@@ -138,7 +138,7 @@ def test_failed_transition_is_retried_next_build(tmp_path, monkeypatch, recovery
         initial['sources']['A']['alerted_at'] = (NOW-timedelta(days=1)).isoformat()
     SH._save_state(initial)
     calls = []
-    async def send(*args):
+    async def send(*args, **kwargs):
         calls.append(1)
         if len(calls) == 1:
             if failure == 'exception': raise RuntimeError('mock failure')
@@ -161,7 +161,7 @@ def test_cancelled_delivery_keeps_transition_pending(tmp_path, monkeypatch):
     monkeypatch.setattr(SH, 'NTFY_TOKEN', 'fake-test-token')
     initial = {'sources': {'A': {'zero_since': (NOW-timedelta(days=2)).isoformat()}}}
     SH._save_state(initial)
-    async def cancelled(*args): raise asyncio.CancelledError()
+    async def cancelled(*args, **kwargs): raise asyncio.CancelledError()
     monkeypatch.setattr(SH, '_send_ntfy', cancelled)
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(SH.check_source_health(_stats(A=0), now=NOW))
