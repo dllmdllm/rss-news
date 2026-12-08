@@ -39,6 +39,15 @@ jobs:
       NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
       NTFY_TOPIC: "news-rss"
     steps:
+      - name: Require notification token
+        env:
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+        run: |
+          if [ -z "${NTFY_TOKEN:-}" ]; then
+            echo "::error::NTFY_TOKEN missing; notifications unavailable"
+            exit 1
+          fi
+
       - uses: actions/checkout@v6
 
       - uses: actions/setup-python@v5

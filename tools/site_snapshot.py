@@ -122,12 +122,14 @@ def restore(archive_path: Path, out: Path):
     return manifest
 
 
-def check_source(repo: Path, tested: str, current: str):
+def check_source(repo: Path, tested: str, current: str, local_config=()):
     # Data commits can restack normally. A new code/assets revision needs its
     # own build/tests, not a silent mixture of old output and new source.
     changed = subprocess.check_output(_git(repo) + ['diff', '--name-only',
                                       tested, current, '--'], text=True).splitlines()
     allowed = {'config/watch_keywords.txt', 'config/trending_keywords.txt'}
+    if set(changed) & set(local_config):
+        raise ValueError('concurrent config edit; keep upstream keywords and rebuild normally')
     if any(not name.startswith('docs/data/') and name not in allowed for name in changed):
         raise ValueError('source/assets changed since tested build; keep prior publication and rebuild normally')
 
@@ -148,6 +150,7 @@ def main():
     guard.add_argument('--repo', type=Path, default=Path.cwd())
     guard.add_argument('--tested', required=True)
     guard.add_argument('--current', required=True)
+    guard.add_argument('--local-config', nargs='*', default=[])
     args = parser.parse_args()
     try:
         if args.command == 'snapshot':
@@ -155,7 +158,7 @@ def main():
         elif args.command == 'restore':
             result = restore(args.archive, args.out)
         elif args.command == 'check-source':
-            check_source(args.repo, args.tested, args.current)
+            check_source(args.repo, args.tested, args.current, args.local_config)
             print('publication source/assets match tested build')
             return
         else:

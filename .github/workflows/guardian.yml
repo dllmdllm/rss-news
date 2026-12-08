@@ -41,6 +41,15 @@ jobs:
       WEDGE_MIN: "40"
       REALERT_SEC: "21600"
     steps:
+      - name: Require notification token
+        env:
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+        run: |
+          if [ -z "${NTFY_TOKEN:-}" ]; then
+            echo "::error::NTFY_TOKEN missing; notifications unavailable"
+            exit 1
+          fi
+
       - name: Restore guardian state
         uses: actions/cache/restore@v5
         with:
@@ -51,24 +60,34 @@ jobs:
       - name: Inspect, heal, alert
         run: |
           set -uo pipefail
+          [ -n "${NTFY_TOKEN:-}" ] || { echo "::error::NTFY_TOKEN missing"; exit 1; }
           now=$(date -u +%s)
+          operational_error=0
+          pending_notices='[]'
+          cancel_count=0
 
           last_status="ok"; last_alert=0; delivered_status="ok"
           if [ -f state.json ]; then
             last_status=$(jq -r '.status // "ok"' state.json)
             delivered_status=$(jq -r '.delivered_status // .status // "ok"' state.json)
             last_alert=$(jq -r '.last_alert // 0' state.json)
+            pending_notices=$(jq -c '.pending_notices // []' state.json)
           fi
+
+          save_pending_notices() {
+            jq -n --arg s "$last_status" --arg d "$delivered_status" --argjson a "$last_alert" --argjson notices "$pending_notices" \
+              '{status:$s, delivered_status:$d, last_alert:$a, pending_delivery:true, pending_notices:$notices}' > state.json
+          }
 
           tg() {
             local response
-            response=$(curl -fsS --max-time 30 -X POST "$NTFY_URL" \
+            response=$(curl -fsS --connect-timeout 5 --max-time 20 --retry 2 --retry-delay 5 --retry-max-time 75 -X POST "$NTFY_URL" \
               -H "Authorization: Bearer $NTFY_TOKEN" \
               -H "Content-Type: application/json" \
               -d "$(jq -n --arg topic "$NTFY_TOPIC" --arg title "rss-news guardian" --argjson priority 4 --arg message "$1" \
                     '{topic: $topic, title: $title, priority: $priority, message: $message}')") && \
               [ "$(printf '%s' "$response" | jq -r '.id // empty')" != "" ] || {
-                echo "::warning::ntfy send failed"
+                echo "::error::ntfy send failed"
                 return 1
               }
           }
@@ -80,15 +99,45 @@ jobs:
           # 25min job timeout 之內、仲喺度做緊嘢嘅 run（2026-07-21 audit
           # finding）。fallback 落 createdAt 係防呢個 GitHub CLI 版本／某
           # 個 run 冇 startedAt（例如仍然 queued 未真正開跑）嘅情況。
-          cutoff=$(date -u -d "@$(( now - WEDGE_MIN * 60 ))" +%Y-%m-%dT%H:%M:%SZ)
-          wedged=$(gh run list -R "$GITHUB_REPOSITORY" --workflow update.yml \
-            --status in_progress --json databaseId,createdAt,startedAt \
-            --jq "[.[] | select((.startedAt // .createdAt) < \"$cutoff\") | .databaseId] | .[]")
-          for id in $wedged; do
-            echo "cancelling wedged run $id (running since before $cutoff)"
-            gh run cancel -R "$GITHUB_REPOSITORY" "$id" || true
-            tg "🧹 rss-news guardian：cancel 咗卡死嘅 run ${id}（執行超過 ${WEDGE_MIN} 分鐘）" || true
+          for workflow in update.yml fast-watch.yml; do
+            for run_status in in_progress queued pending waiting; do
+              limit=$WEDGE_MIN
+              if [ "$workflow" = fast-watch.yml ]; then limit=20; fi
+              cutoff=$(date -u -d "@$(( now - limit * 60 ))" +%Y-%m-%dT%H:%M:%SZ)
+              if ! wedged=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "$workflow" \
+                --status "$run_status" --limit 100 --json databaseId,createdAt,startedAt \
+                --jq "[.[] | select((if \"$run_status\" == \"in_progress\" then (.startedAt // .createdAt) else .createdAt end) < \"$cutoff\") | .databaseId] | .[]"); then
+                echo "::error::could not inspect $workflow $run_status"
+                operational_error=1
+                continue
+              fi
+              for id in $wedged; do
+                # Bound API/delivery work inside the ten-minute job budget.
+                if [ "$cancel_count" -ge 4 ]; then break; fi
+                cancel_count=$((cancel_count + 1))
+                if gh run cancel -R "$GITHUB_REPOSITORY" "$id"; then
+                  notice="🧹 rss-news guardian：已請求取消 ${workflow} run ${id}（${run_status} 超過 ${limit} 分鐘；等待 GitHub 確認）"
+                elif gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/force-cancel"; then
+                  notice="🧹 rss-news guardian：已請求 force-cancel ${workflow} run ${id}（等待 GitHub 確認）"
+                else
+                  notice="🔴 rss-news guardian：取消 ${workflow} run ${id} 失敗，待處理"
+                  operational_error=1
+                fi
+                echo "$notice"
+                pending_notices=$(jq -c --arg n "$notice" '. + [$n] | unique' <<< "$pending_notices")
+                save_pending_notices
+              done
+            done
           done
+          if [ "$pending_notices" != '[]' ]; then
+            save_pending_notices
+            if tg "$(jq -r 'join("\n")' <<< "$pending_notices")"; then
+              pending_notices='[]'
+              save_pending_notices
+            else
+              operational_error=1
+            fi
+          fi
 
           # --- 2. staleness of last data commit ---------------------------
           last_commit=$(gh api \
@@ -97,20 +146,32 @@ jobs:
           age_min=$(( (now - $(date -u -d "$last_commit" +%s)) / 60 ))
           echo "last data commit ${last_commit} (${age_min} min ago); previous status: ${last_status}"
 
+          fetch_age_min=$STALE_MIN
+          if last_fetch=$(gh api "repos/${GITHUB_REPOSITORY}/contents/docs/data/build_status.json?ref=main" \
+            --jq '.content' | base64 --decode | jq -er '.steps.pipeline_health.last_successful_fetch_at // empty'); then
+            if fetch_epoch=$(date -u -d "$last_fetch" +%s); then
+              fetch_age_min=$(( (now - fetch_epoch) / 60 ))
+            fi
+          else
+            echo "::warning::latest successful fetch time unavailable"
+          fi
+          echo "last successful fetch age: ${fetch_age_min} min"
+
           pending_delivery=false
           status="ok"
-          if [ "$age_min" -ge "$STALE_MIN" ]; then
+          if [ "$age_min" -ge "$STALE_MIN" ] || [ "$fetch_age_min" -ge "$STALE_MIN" ]; then
             status="stale"
             echo "stale -> re-dispatching update.yml"
             if gh workflow run update.yml -R "$GITHUB_REPOSITORY"; then
               dispatch_note="Guardian 已補 dispatch"
             else
               dispatch_note="Guardian 補 dispatch 失敗"
-              echo "::warning::update dispatch failed"
+              echo "::error::update dispatch failed"
+              operational_error=1
             fi
             if [ "$delivered_status" != "stale" ] || [ $(( now - last_alert )) -ge "$REALERT_SEC" ]; then
               pending_delivery=true
-              if tg "🔴 rss-news 斷更 ${age_min} 分鐘（最後更新 ${last_commit}）。${dispatch_note}；如持續，檢查 Mac mini runner（mac-mini-rss）有冇在線"; then
+              if tg "🔴 rss-news 斷更／抓取過期（commit ${age_min} 分鐘、抓取 ${fetch_age_min} 分鐘）。${dispatch_note}；檢查 Mac mini runner（mac-mini-rss）"; then
                 last_alert=$now
                 delivered_status="stale"
                 pending_delivery=false
@@ -124,8 +185,13 @@ jobs:
             fi
           fi
 
-          jq -n --arg s "$status" --argjson a "$last_alert" --arg d "$delivered_status" --argjson p "$pending_delivery" \
-            '{status: $s, delivered_status: $d, pending_delivery: $p, last_alert: $a}' > state.json
+          if [ "$pending_notices" != "[]" ]; then pending_delivery=true; fi
+          jq -n --argjson notices "$pending_notices" --arg s "$status" --argjson a "$last_alert" --arg d "$delivered_status" --argjson p "$pending_delivery" \
+            '{status: $s, delivered_status: $d, pending_delivery: $p, last_alert: $a} + (if ($notices | length) > 0 then {pending_notices: $notices} else {} end)' > state.json
+          if [ "$pending_delivery" = true ] || [ "$operational_error" -ne 0 ]; then
+            echo "::error::guardian has pending delivery or failed operation"
+            exit 1
+          fi
 
       - name: Save guardian state
         if: always()

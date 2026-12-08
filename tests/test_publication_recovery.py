@@ -180,3 +180,15 @@ def test_archive_original_name_rejected_after_platform_normalisation():
         def infolist(self): return [info]
     with pytest.raises(ValueError, match='unsafe'):
         _files(Archive())
+
+
+def test_concurrent_config_only_allowed_when_build_did_not_change_it(tmp_path):
+    repo = _repo(tmp_path)
+    tested = subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD'], text=True).strip()
+    (repo/'config').mkdir()
+    (repo/'config/watch_keywords.txt').write_text('upstream keywords', encoding='utf-8')
+    subprocess.run(['git','-C',str(repo),'add','.'], check=True, capture_output=True)
+    subprocess.run(['git','-C',str(repo),'-c','user.name=Fixture','-c','user.email=fixture@example.com','commit','-m','keywords'], check=True, capture_output=True)
+    check_source(repo, tested, 'HEAD')
+    with pytest.raises(ValueError, match='concurrent config'):
+        check_source(repo, tested, 'HEAD', ['config/watch_keywords.txt'])

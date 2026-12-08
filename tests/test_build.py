@@ -878,3 +878,23 @@ def test_build_upcoming_preserves_distinct_recurring_occurrences():
                   upcoming_events=articles[0]['upcoming_events'] + articles[1]['upcoming_events'])
     result = build.build_upcoming([single], today=datetime(2026, 10, 10).date())
     assert [event['date'] for event in result['events']] == ['2026-10-12', '2026-10-19']
+
+
+def test_corrupt_article_cache_is_quarantined_without_blocking_other_articles(monkeypatch, tmp_path):
+    monkeypatch.setattr(build, 'DATA_DIR', tmp_path / 'data')
+    monkeypatch.setattr(build, 'CONTENT_DIR', tmp_path / 'data/content')
+    monkeypatch.setattr(build, '_load_old_articles', lambda: [])
+    monkeypatch.setattr(build, '_build_status', {})
+    good = _article('good', '<p>完整內文</p>')
+    bad = _article('bad', '<p>損壞快取</p>'); bad['content_hash'] = '0'*64
+    stale_analysis = _article('stale', '<p>新正文</p>')
+    stale_analysis.update(summary_format=1, analysis_input_hash='wrong')
+    rows = [bad, good, stale_analysis]
+    build.save_json(rows, {})
+    assert [row['id'] for row in rows] == ['good']
+    meta = json.loads((build.DATA_DIR/'articles.json').read_text(encoding='utf-8'))
+    index = json.loads((build.DATA_DIR/'articles_index.json').read_text(encoding='utf-8'))
+    assert [row['id'] for row in meta['articles']] == [row['id'] for row in index['articles']] == ['good']
+    assert (build.CONTENT_DIR/'good.json').exists()
+    assert not (build.CONTENT_DIR/'bad.json').exists()
+    assert {r['id'] for r in build._build_status['cache_warnings']['quarantined']} == {'bad','stale'}
