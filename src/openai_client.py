@@ -26,6 +26,7 @@ async def post_messages(
     connect: float = 20,
     thinking: dict | None = None,
     metadata: dict | None = None,
+    response_format: dict | None = None,
 ) -> tuple[str, dict, int]:
     """Return (text, error, HTTP status), propagating transport/timeouts.
 
@@ -37,13 +38,16 @@ async def post_messages(
             metadata['http_status'] = 0
             metadata['text_blocks'] = 0
         return "", {"type": "provider_disabled", "message": "OPENAI_API_KEY empty"}, 0
+    payload = {"model": OPENAI_MODEL, "max_tokens": max_tokens,
+               "messages": [{"role": "system", "content": system},
+                            {"role": "user", "content": user_text}]}
+    if response_format is not None:
+        payload["response_format"] = response_format
     async with session.post(
         OPENAI_URL,
         headers={"Authorization": "Bearer " + OPENAI_API_KEY,
                  "Content-Type": "application/json"},
-        json={"model": OPENAI_MODEL, "max_tokens": max_tokens,
-              "messages": [{"role": "system", "content": system},
-                           {"role": "user", "content": user_text}]},
+        json=payload,
         timeout=aiohttp.ClientTimeout(total=timeout, connect=connect),
     ) as resp:
         status = resp.status

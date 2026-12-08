@@ -48,6 +48,16 @@ def test_success_payload_plain_text_metadata_and_timeout_limits(monkeypatch):
         'input_tokens': 10, 'output_tokens': 20, 'text_blocks': 1}
 
 
+def test_response_format_is_sent_only_when_requested(monkeypatch):
+    monkeypatch.setattr(client, 'OPENAI_API_KEY', 'fake-only')
+    contract = {'type': 'json_schema', 'json_schema': {'name': 'x'}}
+    session = Session(Response(200, {'choices': [{'message': {'content': 'ok'}}]}))
+    call(session, response_format=contract)
+    call(session)
+    assert session.calls[0][1]['json']['response_format'] == contract
+    assert 'response_format' not in session.calls[1][1]['json']
+
+
 def test_http_401_is_non_retryable(monkeypatch):
     monkeypatch.setattr(client, 'OPENAI_API_KEY', 'fake-only')
     metadata = {}

@@ -580,3 +580,93 @@ def test_partial_provider_failure_does_not_hide_behind_successful_sibling(monkey
     assert good['translation_status']=='translated' and bad['translation_status']=='failed'
     assert bad['content']=='<p>Failure article.</p>'
     assert set(json.loads(TC.CACHE_PATH.read_text(encoding='utf-8')))=={'good'}
+
+
+# Fragment shapes from the 9to5Mac articles rejected in run 48064215507: short
+# standalone pieces that a model is tempted to merge, split or number.
+_SHORT_FRAGMENTS = ('<p>From the report:</p><blockquote>Apple is testing a new display.</blockquote>'
+                    '<p>Top comment by CoachT</p><ul><li>Best iPhone accessories</li></ul>')
+_SHORT_TRANSLATIONS = ['報道指出：', 'Apple 正在測試新顯示屏。', 'CoachT 嘅熱門留言', '最佳 iPhone 配件']
+
+
+def _run_translation(monkeypatch, tmp_path, response, stop_reason='end_turn'):
+    monkeypatch.setattr(TC, 'OPENAI_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path / 'translations.json')
+    monkeypatch.setattr(TC, 'TRANSLATE_MAX_ATTEMPTS', 1)
+    calls = []
+
+    async def fake_post(session, **kwargs):
+        calls.append(kwargs)
+        kwargs['metadata']['stop_reason'] = stop_reason
+        return response, {}, 200
+
+    monkeypatch.setattr(TC, 'post_messages', fake_post)
+    article = _article(content=_SHORT_FRAGMENTS)
+    report = asyncio.run(TC.translate_english_content([article]))
+    return article, report, calls
+
+
+@pytest.mark.parametrize('response', [
+    json.dumps({'items': _SHORT_TRANSLATIONS}, ensure_ascii=False),
+    json.dumps({'translations': _SHORT_TRANSLATIONS}, ensure_ascii=False),
+    '```json\n' + json.dumps({'items': _SHORT_TRANSLATIONS}) + '\n```',
+    '```json\n' + json.dumps(_SHORT_TRANSLATIONS) + '\n```',
+])
+def test_wrapped_translation_arrays_are_accepted(monkeypatch, tmp_path, response):
+    article, report, _ = _run_translation(monkeypatch, tmp_path, response)
+    assert report['translated'] == 1 and report['ok']
+    assert [str(t) for t in TC._translation_units(article['content'])[1]] == _SHORT_TRANSLATIONS
+
+
+def test_partially_and_nonsequentially_numbered_items_are_stripped(monkeypatch, tmp_path):
+    values = list(_SHORT_TRANSLATIONS)
+    values[0] = '[0] ' + values[0]
+    values[2] = '[7] ' + values[2]
+    article, report, _ = _run_translation(monkeypatch, tmp_path, json.dumps({'items': values}))
+    assert report['translated'] == 1
+    assert [str(t) for t in TC._translation_units(article['content'])[1]] == _SHORT_TRANSLATIONS
+
+
+@pytest.mark.parametrize('payload', [
+    # Short heading merged into its neighbour, or one paragraph split in two.
+    {'items': ['報道指出：Apple 正在測試新顯示屏。', *_SHORT_TRANSLATIONS[2:]]},
+    {'items': [*_SHORT_TRANSLATIONS, '多出嚟嘅一段']},
+    {'items': ['', *_SHORT_TRANSLATIONS[1:]]},
+    {'items': ['[0] ', *_SHORT_TRANSLATIONS[1:]]},
+    {'items': ['[0]', *_SHORT_TRANSLATIONS[1:]]},
+    {'items': [{'text': value} for value in _SHORT_TRANSLATIONS]},
+    {'items': [_SHORT_TRANSLATIONS]},
+    {'items': _SHORT_TRANSLATIONS, 'alternatives': _SHORT_TRANSLATIONS},
+    {'result': {'items': _SHORT_TRANSLATIONS}},
+])
+def test_wrong_count_or_content_is_still_rejected(monkeypatch, tmp_path, payload):
+    article, report, _ = _run_translation(monkeypatch, tmp_path,
+                                          json.dumps(payload, ensure_ascii=False))
+    assert report['failed'] == 1 and article['translation_reason'] == 'invalid-output'
+    assert article['content'] == _SHORT_FRAGMENTS
+    assert json.loads(TC.CACHE_PATH.read_text(encoding='utf-8')) == {}
+
+
+def test_translate_request_carries_exact_count_strict_contract(monkeypatch, tmp_path):
+    _, _, calls = _run_translation(monkeypatch, tmp_path,
+                                   json.dumps({'items': _SHORT_TRANSLATIONS}))
+    contract = calls[0]['response_format']
+    assert contract['type'] == 'json_schema' and contract['json_schema']['strict'] is True
+    schema = contract['json_schema']['schema']
+    assert schema['type'] == 'object' and schema['required'] == ['items']
+    assert schema['additionalProperties'] is False
+    assert schema['properties']['items'] == {
+        'type': 'array', 'items': {'type': 'string'}, 'minItems': 4, 'maxItems': 4}
+
+
+@pytest.mark.parametrize('response,stop_reason,actual', [
+    (json.dumps({'items': ['譯' * 400, '尾段唔應該入 log']}, ensure_ascii=False), 'end_turn', '2'),
+    ('{"items": ["' + '譯' * 400 + '尾段唔應該入 log', 'max_tokens', 'no-list'),
+])
+def test_parse_failure_logs_bounded_sample_and_reason(monkeypatch, tmp_path, capsys,
+                                                      response, stop_reason, actual):
+    _run_translation(monkeypatch, tmp_path, response, stop_reason)
+    line, = [x for x in capsys.readouterr().out.splitlines() if 'unparseable output' in x]
+    assert f'stop_reason={stop_reason} expected=4 actual={actual} ' in line
+    assert f'sample={response[:300]!r}' in line
+    assert '尾段唔應該入 log' not in line
