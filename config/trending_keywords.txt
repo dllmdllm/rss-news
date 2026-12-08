@@ -1,4 +1,4 @@
-# synced 2026-12-09T07:24:54.951487+08:00
+# synced 2026-12-09T07:45:12.907965+08:00
 生肖
 退休
 weather
@@ -6,6 +6,6 @@ weather
 曼城
 曼聯
 man city
+拜仁慕尼黑對布拉格斯拉維亞
 psg
-champions league
-uefa champions league
+man utd vs rb leipzig
