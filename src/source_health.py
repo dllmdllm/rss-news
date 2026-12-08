@@ -200,7 +200,8 @@ def record_pipeline_health(source_stats: dict, steps: dict, expected_sources: li
     ratio = successful / total if total else 0
     last_success = previous.get('last_successful_fetch_at')
     if successful:
-        last_success = now.isoformat()
+        observed = _parse((steps.get("fetch") or {}).get("observed_at"))
+        last_success = (observed or now).isoformat()
     failures = dict(previous.get('consecutive_failures') or {})
     conditions = []
     if ratio < .5:

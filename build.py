@@ -1252,7 +1252,8 @@ async def main():
         _tlog("fetch start")
         try:
             articles, source_stats = await core_step(fetch_all, 150)
-            mark_step("fetch", seconds=time.monotonic() - t)
+            mark_step("fetch", seconds=time.monotonic() - t,
+                      observed_at=datetime.now(timezone.utc).isoformat())
         except (asyncio.TimeoutError, TimeoutError):
             _tlog("fetch timed out — falling back to old articles")
             articles, source_stats = [], {}

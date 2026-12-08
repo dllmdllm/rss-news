@@ -237,3 +237,11 @@ def test_recovered_then_fails_again_crosses_a_new_alert_threshold(monkeypatch, t
     SH.record_pipeline_health(stats, good, ['A'])
     for _ in range(3): row = SH.record_pipeline_health(stats, failed, ['A'])
     assert row['pending']
+
+
+def test_successful_fetch_time_is_not_advanced_by_later_analysis(monkeypatch, tmp_path):
+    monkeypatch.setattr(SH, 'PIPELINE_STATE_PATH', tmp_path/'pipeline.json')
+    fetched = NOW-timedelta(minutes=10)
+    row = SH.record_pipeline_health({'A':{'count':1}},
+        {'fetch':{'ok':True,'observed_at':fetched.isoformat()},'translate':{'ok':True},'analyse':{'ok':True}}, ['A'], now=NOW)
+    assert row['last_successful_fetch_at'] == fetched.isoformat()
