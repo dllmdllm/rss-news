@@ -113,3 +113,27 @@ def test_guardian_checks_fetch_age_even_if_commit_is_recent(tmp_path):
     state = _guardian(tmp_path, stale=False, response='{"id":"message"}', fetch_stale=True)
     assert state['status'] == 'stale'
     assert '抓取 120 分鐘' in (tmp_path/'curl-args.txt').read_text(encoding='utf-8')
+
+
+@pytest.mark.parametrize('name', ['Daily heartbeat', 'Notify ntfy on failure'])
+@pytest.mark.parametrize('token', ['', 'dummy-fixture-token'])
+def test_update_actual_notification_steps_fail_closed(tmp_path, name, token):
+    source = (ROOT/'.github/workflows/update.yml').read_text(encoding='utf-8')
+    section = source.split('- name: '+name, 1)[1].split('\n      - name:', 1)[0]
+    script = '\n'.join(line[10:] for line in section.split('        run: |\n', 1)[1].splitlines())
+    bindir = tmp_path/'bin'; bindir.mkdir()
+    # Simulate curl --fail on HTTP 401/403, never access any network.
+    (bindir/'curl').write_text('#!/bin/sh\nexit 22\n', encoding='utf-8')
+    (bindir/'curl').chmod(0o755)
+    (bindir/'python').symlink_to(sys.executable)
+    env = dict(os.environ, HOME=str(tmp_path), PATH=str(bindir)+os.pathsep+os.environ['PATH'],
+               NTFY_TOKEN=token, NTFY_URL='https://fixture.invalid', NTFY_TOPIC='fixture',
+               GITHUB_REPOSITORY='fixture/repo', GITHUB_RUN_ID='1', GITHUB_RUN_NUMBER='1', GITHUB_REF_NAME='fixture')
+    result = subprocess.run(['bash','-e','-o','pipefail','-c',script], env=env,
+                            cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode != 0 and '::error::' in result.stdout
+    state = tmp_path/'rss-news-state'
+    assert not (state/'rss_news_heartbeat_state.txt').exists()
+    if token and name == 'Notify ntfy on failure':
+        assert (state/'rss_news_build_status.txt.pending').exists()
+        assert not (state/'rss_news_build_status.txt').exists()
