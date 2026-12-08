@@ -613,7 +613,7 @@ def test_vault_path_environment_override(tmp_path):
     import os, subprocess, sys
     target = tmp_path/'keywords.md'
     result = subprocess.run([sys.executable, '-c', 'from src.keyword_alert import VAULT_PATH; print(VAULT_PATH)'],
-                            env=dict(os.environ, RSS_NEWS_VAULT_KEYWORDS=str(target), MINIMAX_API_KEY='', NTFY_TOKEN=''),
+                            env=dict(os.environ, RSS_NEWS_VAULT_KEYWORDS=str(target), OPENAI_API_KEY='', NTFY_TOKEN=''),
                             capture_output=True, text=True, check=True)
     assert result.stdout.strip() == str(target)
     assert 'LifeOS_Workspace' in str(KA.VAULT_PATH) and 'C:\\' not in str(KA.VAULT_PATH)

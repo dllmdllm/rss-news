@@ -20,9 +20,9 @@ from src.summary_recovery import complete_metadata
 from src.analysis_statistics import CURRENT, RESPONSE_METADATA, count
 from src import analysis_diagnostics as diagnostic
 
-from src.minimax_client import (
-    MINIMAX_API_KEY,
-    MINIMAX_MODEL,
+from src.openai_client import (
+    OPENAI_API_KEY,
+    OPENAI_MODEL,
     post_messages,
     should_retry as _should_retry,
 )
@@ -66,7 +66,7 @@ SYSTEM_PROMPT = (
 
 # Derive version from the prompt hash so the cache auto-invalidates whenever
 # SYSTEM_PROMPT changes — no manual bump needed.
-ANALYSIS_VERSION = "p-" + hashlib.sha256((SYSTEM_PROMPT + MINIMAX_MODEL + EVENT_DATE_VERSION + str(SUMMARY_FORMAT)).encode("utf-8")).hexdigest()[:12]
+ANALYSIS_VERSION = "p-" + hashlib.sha256((SYSTEM_PROMPT + OPENAI_MODEL + EVENT_DATE_VERSION + str(SUMMARY_FORMAT)).encode("utf-8")).hexdigest()[:12]
 
 _BAD_SUMMARY_PHRASES = (
     "單一字串",
@@ -100,7 +100,7 @@ def save_cache(cache: dict):
 
 
 # Cap each article body fed into the analyse prompt. Five articles per batch
-# at this ceiling keeps the user-message under ~12k tokens, well below MiniMax's
+# at this ceiling keeps the user-message under ~12k tokens, well below the model's
 # context budget after SYSTEM_PROMPT + JSON-schema response is accounted for.
 _MAX_PROMPT_CHARS = 2000
 SUMMARY_FIELDS = ('summary_points', 'summary_format', 'summary_status')
@@ -201,7 +201,7 @@ def _normalise_summary(raw) -> str:
         items = [str(x).strip().lstrip("・ ").strip() for x in raw]
         return "\n".join("・" + i for i in items if i)
     text = str(raw or "").strip()
-    # MiniMax 偶爾會 return literal "\n"（backslash + n 兩個 char）而唔係 real
+    # 模型偶爾會 return literal "\n"（backslash + n 兩個 char）而唔係 real
     # newline，frontend split-on-newline 就 fail。Normalize 番做真 newline 先
     # 至落到下面 ・-bullet detection。
     text = text.replace("\\n", "\n")
@@ -593,9 +593,6 @@ async def _post_messages(
 ) -> tuple[str, dict, int]:
     """Per-article wrapper that pins the system prompt to SYSTEM_PROMPT.
     Returns (raw_text, error_dict, http_status)."""
-    # thinking disabled: analysis is structured-output JSON — M3 thinking
-    # tokens would eat into max_tokens and truncate the array. M2.7 accepts
-    # the param and ignores it (probed 2026-06-10).
     return await post_messages(
         session,
         system=SYSTEM_PROMPT,
@@ -915,8 +912,8 @@ def _fair_candidates(candidates):
 
 
 async def analyse_all(articles: list) -> list:
-    if not MINIMAX_API_KEY:
-        print("[analyse] Skipped — set MINIMAX_API_KEY")
+    if not OPENAI_API_KEY:
+        print("[WARN] OPENAI_API_KEY empty — analysis disabled; continuing without AI")
         for article in articles:
             original = article.pop('_unit_marker_repair_from', None)
             if original and article.get('analysis_input_hash') == analysis_input_hash(dict(article, content=original)):

@@ -314,7 +314,7 @@ def test_workflow_verification_precedes_heartbeat_and_preserves_existing_schedul
     assert text.index('- name: Commit & push if changed') < text.index('- name: Verify public Pages publication') < text.index('- name: Daily heartbeat')
     verify = text.split('- name: Verify public Pages publication', 1)[1].split('- name:', 1)[0]
     assert 'steps.publication.outputs.revision' in verify and 'python tools/verify_publication.py' in verify
-    assert "MINIMAX_API_KEY: ''" in verify and "NTFY_TOKEN: ''" in verify
+    assert "OPENAI_API_KEY: ''" in verify and "NTFY_TOKEN: ''" in verify
     assert 'build.py' not in verify and 'workflow run' not in verify
     assert 'cron: "*/20 * * * *"' in text and 'cancel-in-progress: false' in text
     assert 'timeout-minutes: 25' in text

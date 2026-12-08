@@ -535,6 +535,9 @@ def test_corrected_input_does_not_restore_obsolete_summary():
 
 
 def test_main_dry_run_writes_expected_artifacts(tmp_path, monkeypatch):
+    monkeypatch.setattr(build.analysis_provider, "OPENAI_API_KEY", "offline-fake")
+    import src.translate_content as tc
+    monkeypatch.setattr(tc, "OPENAI_API_KEY", "offline-fake")
     data_dir = tmp_path / "data"
     content_dir = data_dir / "content"
 
@@ -666,6 +669,7 @@ def test_timeout_status_records_build_failure(tmp_path, monkeypatch):
 
 
 def _isolate_core(monkeypatch, tmp_path):
+    monkeypatch.setattr(build.analysis_provider, 'OPENAI_API_KEY', 'offline-fake')
     monkeypatch.setattr(build, 'DATA_DIR', tmp_path / 'data')
     monkeypatch.setattr(build, 'CONTENT_DIR', tmp_path / 'data' / 'content')
     monkeypatch.setattr(build, '_load_old_articles', lambda: [])

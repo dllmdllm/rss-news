@@ -215,7 +215,7 @@
   }
 
   // 各媒體點講：panel_digests.json 以 cluster_id 做 key，內含共識／各報
-  // 角度／矛盾點（build-time 由 MiniMax 生成，之前只有 index AI tab 用）。
+  // 角度／矛盾點（build-time 由 OpenAI 生成，之前只有 index AI tab 用）。
   function renderPanelDigest(panelMap, article) {
     const host = $("panelBlock");
     if (!host) return;

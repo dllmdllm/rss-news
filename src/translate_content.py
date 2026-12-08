@@ -31,7 +31,7 @@ from bs4 import BeautifulSoup, NavigableString
 from src.feeds import ENGLISH_SOURCES
 from src.article_evidence import bind_current_body_hash
 from src.enrichment_budget import legacy_source_limit
-from src.minimax_client import MINIMAX_API_KEY, post_messages, should_retry
+from src.openai_client import OPENAI_API_KEY, post_messages, should_retry
 
 CACHE_PATH = Path(__file__).parent.parent / "docs" / "data" / "translated_content.json"
 
@@ -297,8 +297,8 @@ async def _translate_article(
 
 async def translate_english_content(articles: list) -> dict:
     """Translate article bodies for ENGLISH_SOURCES in place. Cheap no-op
-    (skipped entirely) when MINIMAX_API_KEY is unset, matching every other
-    MiniMax-backed build step."""
+    (skipped entirely) when OPENAI_API_KEY is unset, matching every other
+    OpenAI-backed build step."""
     report = {"eligible": 0, "cached": 0, "translated": 0, "failed": 0,
               "deferred": 0, "unavailable": 0, "partial": 0}
 
@@ -306,7 +306,7 @@ async def translate_english_content(articles: list) -> dict:
         incomplete = sum(report[key] for key in ("failed", "deferred", "unavailable", "partial"))
         status = ("disabled" if disabled else "complete" if not incomplete else
                   "partial" if report["cached"] + report["translated"] else "failed")
-        return {**report, "ok": not incomplete, "status": status}
+        return {**report, "ok": not disabled and not incomplete, "status": status}
 
     for article in articles:
         if article.get('source') in ENGLISH_SOURCES:
@@ -316,7 +316,8 @@ async def translate_english_content(articles: list) -> dict:
             if changed:
                 article['_unit_marker_repair_from'] = article['content']
                 _replace_content(article, cleaned)
-    if not MINIMAX_API_KEY:
+    if not OPENAI_API_KEY:
+        print("[WARN] OPENAI_API_KEY empty — translation disabled; continuing without AI")
         for a in articles:
             if a.get("source") in ENGLISH_SOURCES:
                 report["eligible"] += 1

@@ -27,7 +27,7 @@ from src.feeds import (
     RSS_FEEDS,
     SIMPLIFIED_SOURCES,
 )
-from src.minimax_client import MINIMAX_API_KEY, MINIMAX_MODEL, post_messages
+from src.openai_client import OPENAI_API_KEY, OPENAI_MODEL, post_messages
 from src.title_translation import bind_translation, reuse_translation, published_titles
 
 ARTICLE_MAX_AGE_HOURS = 30
@@ -205,29 +205,26 @@ _TITLE_PREFIX = (
     "Do not add explanations.\n\n"
 )
 TITLE_TRANSLATION_VERSION = 'title1-' + hashlib.sha256(
-    (_TITLE_SYSTEM + _TITLE_PREFIX + MINIMAX_MODEL + 'to_hk-v1').encode('utf-8')).hexdigest()[:16]
+    (_TITLE_SYSTEM + _TITLE_PREFIX + OPENAI_MODEL + 'to_hk-v1').encode('utf-8')).hexdigest()[:16]
 
 
-async def _translate_titles_minimax(
+async def _translate_titles_openai(
     session: aiohttp.ClientSession,
     titles: list[str],
 ) -> list[str]:
-    if not titles or not MINIMAX_API_KEY:
+    if not titles or not OPENAI_API_KEY:
         return titles
 
     numbered = "\n".join(f"{i + 1}. {title}" for i, title in enumerate(titles))
-    # 人名規則（2026-07-30，加 HuffPost 娛樂之後）：M3 譯西方藝人名大概 7/8
+    # 人名規則（2026-07-30，加 HuffPost 娛樂之後）：舊模型譯西方藝人名大概 7/8
     # 啱香港譯法，但會飄去台灣譯法（Scorsese → 史柯西斯，香港係史高西斯）。
     # 亂譯一個冇人用嘅名比保留英文差——香港娛樂版本身好多時就係直接寫英文。
-    # ⚠️ 實測加咗呢兩句之後 M3 **冇**因此保留英文（佢對啲名太有信心，
+    # ⚠️ 實測加咗呢兩句之後舊模型 **冇**因此保留英文（佢對啲名太有信心，
     # 「唔肯定」條分支根本冇觸發）：同一次測試 Scorsese 好咗、DiCaprio 差咗，
     # 係 noise 唔係 fix。留住係因為「用香港唔用台灣／大陸」本身資訊量多咗，
     # 但唔好當個問題解決咗。「咸 → 鹹」嗰個係另一件事，由 hk_text.to_hk() 修。
     user_text = _TITLE_PREFIX + numbered
     try:
-        # Translation is a simple structured-output task — M3 thinking adds
-        # latency with no quality benefit. Disabling it brings M3 back to
-        # M2.7 speed (~5-10s) so the 30s timeout is safe again.
         raw, err, _status = await post_messages(
             session,
             system=_TITLE_SYSTEM,
@@ -237,11 +234,11 @@ async def _translate_titles_minimax(
             thinking={"type": "disabled"},
         )
     except Exception as exc:
-        print(f"[WARN] MiniMax title translation failed: {exc!r}")
+        print(f"[WARN] OpenAI title translation failed: {exc!r}")
         return titles
 
     if err:
-        print(f"[WARN] MiniMax title translation error: {err!r}")
+        print(f"[WARN] OpenAI title translation error: {err!r}")
         return titles
     translated = _parse_title_translations(raw, len(titles)) if raw else None
     if not translated:
@@ -1422,7 +1419,7 @@ async def _fetch_one(
                     article['title_translation_status'] = 'pending-budget'
         if pending_title_translations:
             titles = [article["title"] for article in pending_title_translations]
-            translated = await _translate_titles_minimax(session, titles)
+            translated = await _translate_titles_openai(session, titles)
             for article, original, title in zip(pending_title_translations, titles, translated):
                 bind_translation(article, original, title, TITLE_TRANSLATION_VERSION)
         if not valid_entries:
@@ -1461,7 +1458,7 @@ async def retranslate_english_titles(articles: list) -> None:
             spent[source] = spent.get(source, 0) + 1
         if article.pop('_title_translation_skip_cycle', False):
             already_handled.add(article.get('id'))
-    if not MINIMAX_API_KEY:
+    if not OPENAI_API_KEY:
         return
     pending = []
     for article in articles:
@@ -1485,7 +1482,7 @@ async def retranslate_english_titles(articles: list) -> None:
         async def translate_chunk(chunk):
             originals = [a['title'] for a in chunk]
             try:
-                out = await _translate_titles_minimax(session, originals)
+                out = await _translate_titles_openai(session, originals)
             except Exception as exc:
                 print(f'[fetch] title translation chunk failed: {exc!r}')
                 return 0

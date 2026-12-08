@@ -32,7 +32,7 @@ def published(row, *, empty=False):
 
 def offline(monkeypatch, tmp_path):
     path = tmp_path / 'analyses.json'
-    monkeypatch.setattr(analyse, 'MINIMAX_API_KEY', 'offline-test')
+    monkeypatch.setattr(analyse, 'OPENAI_API_KEY', 'offline-test')
     monkeypatch.setattr(analyse, 'CACHE_PATH', path)
     return path
 

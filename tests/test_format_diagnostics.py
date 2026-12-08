@@ -4,12 +4,12 @@ import copy
 import json
 
 import pytest
-from src import analyse, minimax_client
+from src import analyse, openai_client
 from src.analysis_statistics import collect_analysis_statistics
 from src.summary_contract import normalise_points
 from src import analysis_diagnostics as diagnostic
 from src.summary_contract import ContractError
-from src.minimax_client import post_messages as provider_post_messages
+from src.openai_client import post_messages as provider_post_messages
 
 
 def complete():
@@ -54,7 +54,7 @@ def forbid_providers(monkeypatch):
     async def forbidden(*args, **kwargs):
         pytest.fail('diagnosis must not call a provider')
     monkeypatch.setattr(analyse, '_post_messages', forbidden)
-    monkeypatch.setattr(minimax_client, 'post_messages', forbidden)
+    monkeypatch.setattr(openai_client, 'post_messages', forbidden)
 
 
 @pytest.mark.parametrize('root', ['array', 'object'])
@@ -273,16 +273,17 @@ def test_unique_tracking_overflow_is_explicit_and_does_not_limit_articles(monkey
     assert 'PRIVATE_' not in json.dumps(report)
 
 
-def test_multiple_provider_text_blocks_are_counted_without_changing_extraction():
+def test_provider_uses_first_choice_and_counts_one_plain_text_message(monkeypatch):
+    monkeypatch.setattr(openai_client, "OPENAI_API_KEY", "fake")
     class Response:
         status = 200
         async def __aenter__(self): return self
         async def __aexit__(self, *args): pass
         async def json(self, **kwargs):
-            return {'content': [{'type': 'text', 'text': 'first'}, {'type': 'text', 'text': 'second'}]}
+            return {'choices': [{'message': {'content': 'first'}}, {'message': {'content': 'second'}}]}
     class Session:
         def post(self, *args, **kwargs): return Response()
     metadata = {}
     result = asyncio.run(provider_post_messages(Session(), system='', user_text='',
         max_tokens=1200, timeout=30, metadata=metadata))
-    assert result == ('first', {}, 200) and metadata['text_blocks'] == 2
+    assert result == ('first', {}, 200) and metadata['text_blocks'] == 1

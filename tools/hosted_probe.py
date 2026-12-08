@@ -3,7 +3,7 @@
 
 Purpose: run the same code path on different networks (self-hosted Windows
 box vs GitHub-hosted ubuntu runner) and compare which sources reject the
-datacenter IP. Read-only — no docs/data writes, no MiniMax analyse calls.
+datacenter IP. Read-only — no docs/data writes, no OpenAI analyse calls.
 
 Usage:
     python tools/hosted_probe.py

@@ -21,7 +21,7 @@ jobs:
       run:
         shell: bash
     env:
-      MINIMAX_API_KEY: ''
+      OPENAI_API_KEY: ''
       NTFY_TOKEN: ''
       WORKER_URL: ''
       NOTIFY_SECRET: ''

@@ -200,7 +200,7 @@ def test_current_legacy_panel_retained_but_comparison_unavailable(monkeypatch):
              'signature': panel._signature('c', members, version=panel.LEGACY_DIGEST_VERSION),
              'digest': {'headline': '舊摘要', 'shared_facts': [{'text': '未驗證'}]}}
     saved = []
-    monkeypatch.setattr(panel, 'MINIMAX_API_KEY', '')
+    monkeypatch.setattr(panel, 'OPENAI_API_KEY', '')
     monkeypatch.setattr(panel, 'load_cache', lambda: {'c': entry})
     monkeypatch.setattr(panel, 'save_cache', saved.append)
     result = asyncio.run(panel.generate_panel_digests(members))

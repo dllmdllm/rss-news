@@ -90,7 +90,7 @@ class Session:
 
 def test_fetch_one_uses_one_view_request_no_paid_translation_or_fallback(monkeypatch):
     async def forbidden(*args,**kwargs):raise AssertionError('paid title translation called')
-    monkeypatch.setattr(F,'_translate_titles_minimax',forbidden)
+    monkeypatch.setattr(F,'_translate_titles_openai',forbidden)
     session=Session(200,json.dumps([post()],ensure_ascii=False).encode('utf-8'))
     rows,error,nm=asyncio.run(F._fetch_one(session,{**FEED,'name':'The Collective HK'},CUTOFF,{}))
     assert len(rows)==1 and error is None and not nm

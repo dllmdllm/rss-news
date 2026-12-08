@@ -14,9 +14,9 @@ import aiohttp
 from src.hk_text import to_hk
 
 from src.analyse import _strip_fences
-from src.minimax_client import (
-    MINIMAX_API_KEY,
-    MINIMAX_MODEL,
+from src.openai_client import (
+    OPENAI_API_KEY,
+    OPENAI_MODEL,
     post_messages,
     should_retry as _should_retry,
 )
@@ -106,7 +106,7 @@ def _entity_sig(entity: dict, articles_map: dict) -> str:
     # membership-only signatures never qualify after a correction or upgrade.
     payload = {
         "version": ENTITY_VERSION, "prompt": ENTITY_SUMMARY_PROMPT,
-        "model": MINIMAX_MODEL, "type": entity["type"],
+        "model": OPENAI_MODEL, "type": entity["type"],
         "name": entity["name"], "user_text": _entity_user_message(entity, articles_map),
         "members": [{"id": aid, "source": (articles_map.get(aid) or {}).get("source"),
                      "date": (articles_map.get(aid) or {}).get("date"),
@@ -163,7 +163,7 @@ def aggregate_entities(articles: list) -> list[dict]:
                 if not name or len(name) < 2:
                     continue
                 # 簡繁 normalize 做 canonical key——AI extract 嘅 entity name
-                # 有時會混雜簡體字（M2.7 出過「地区」漏網嘅 case），令同一個
+                # 有時會混雜簡體字（舊模型出過「地区」漏網嘅 case），令同一個
                 # 真實實體因為簡繁唔同拆散做幾個 entry、各自嘅 count 被稀釋，
                 # 更難夠 ENTITY_MIN_ARTICLES 呢條門檻上榜。轉做 zh-hk，同全站
                 # 文章內文/標題 normalize 嘅 convention 一致（2026-07-21 audit
@@ -208,8 +208,6 @@ async def _summarise_entity(
         total_waited = 0.0
         for attempt in range(ENTITY_MAX_ATTEMPTS):
             try:
-                # thinking disabled is critical here: a 200-token cap leaves no
-                # room for an M3 reasoning phase before the JSON answer.
                 raw, err, status = await post_messages(
                     session,
                     system=ENTITY_SUMMARY_PROMPT,
@@ -273,7 +271,7 @@ async def generate_entity_digests(articles: list) -> None:
 
     print(f"[entities] {len(result)} cached, {len(pending)} to summarise")
 
-    if pending and MINIMAX_API_KEY:
+    if pending and OPENAI_API_KEY:
         try:
             sem = asyncio.Semaphore(ENTITY_CONCURRENCY)
             async with aiohttp.ClientSession() as session:

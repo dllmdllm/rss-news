@@ -257,8 +257,8 @@ def test_expanded_english_metadata_does_not_expand_title_calls_or_retranslate_sa
     calls=[]
     async def translate(session,titles):calls.append(list(titles));return titles
     monkeypatch.setattr(F,'_read_feed_with_tls_fallback',read)
-    monkeypatch.setattr(F,'_translate_titles_minimax',translate)
-    monkeypatch.setattr(F,'MINIMAX_API_KEY','offline-mock')
+    monkeypatch.setattr(F,'_translate_titles_openai',translate)
+    monkeypatch.setattr(F,'OPENAI_API_KEY','offline-mock')
     feed={'name':'HuffPost 新聞','url':'https://example.com/feed','category':'外媒','max_items':2}
     monkeypatch.setattr(F,'RSS_FEEDS',[feed])
     rows,error,_=asyncio.run(F._fetch_one(None,dict(feed),CUTOFF,{}))
@@ -270,11 +270,11 @@ def test_expanded_english_metadata_does_not_expand_title_calls_or_retranslate_sa
 
 
 def test_retranslate_old_raw_titles_respects_legacy_per_source_budget(monkeypatch):
-    monkeypatch.setattr(F,'MINIMAX_API_KEY','offline-mock')
+    monkeypatch.setattr(F,'OPENAI_API_KEY','offline-mock')
     monkeypatch.setattr(F,'RSS_FEEDS',[{'name':'HuffPost 新聞','max_items':2}])
     calls=[]
     async def translate(session,titles):calls.extend(titles);return ['譯文']*len(titles)
-    monkeypatch.setattr(F,'_translate_titles_minimax',translate)
+    monkeypatch.setattr(F,'_translate_titles_openai',translate)
     rows=[{'id':str(i),'source':'HuffPost 新聞','title':f'English {i}'} for i in range(5)]
     asyncio.run(F.retranslate_english_titles(rows))
     assert len(calls)==2

@@ -44,6 +44,7 @@ from bs4 import BeautifulSoup
 
 from src.fetch   import ARTICLE_MAX_AGE_HOURS, fetch_all, retranslate_english_titles
 from src.scrape  import content_quality, scrape_all
+from src import analyse as analysis_provider
 from src.analyse import (
     _ensure_analysis_defaults,
     _normalise_entities,
@@ -1341,10 +1342,10 @@ async def main():
             try:
                 articles = await core_step(lambda: analyse_all(articles), 280)
                 snapshot = stats.snapshot()
-                incomplete = bool(snapshot.get('requests', {}).get('attempted') and
+                incomplete = not analysis_provider.OPENAI_API_KEY or bool(snapshot.get('requests', {}).get('attempted') and
                                   not snapshot.get('results', {}).get('applied'))
                 mark_step("analyse", ok=not incomplete,
-                          error='no analysis results applied' if incomplete else '',
+                          error='AI unavailable or no analysis results applied' if incomplete else '',
                           seconds=time.monotonic() - t, statistics=snapshot)
             except (asyncio.TimeoutError, TimeoutError):
                 _tlog("analyse timed out — using partial")
