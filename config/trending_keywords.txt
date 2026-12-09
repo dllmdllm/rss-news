@@ -1,4 +1,5 @@
-# synced 2026-12-10T04:40:18.864273+08:00
+# synced 2026-12-10T05:00:33.062234+08:00
+歐冠
 arsenal
 real madrid
 皇馬
@@ -8,4 +9,3 @@ arsenal vs real madrid
 fomc
 麥道朗
 空槍
-rain
