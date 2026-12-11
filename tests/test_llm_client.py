@@ -1,6 +1,8 @@
 """OpenAI Chat Completions client: request shape, error handling, circuit."""
 import asyncio
 
+import aiohttp
+
 import pytest
 
 from src import llm_client
@@ -177,3 +179,34 @@ def test_non_json_auth_refusal_still_trips_the_circuit_and_is_counted(status):
 def test_a_200_without_choices_is_not_counted_as_an_answer():
     call(Session(HtmlResponse(200, None)))
     assert llm_client.response_counts() == (0, 1) and not llm_client.circuit_open()
+
+
+class FailingSession:
+    def __init__(self, error):
+        self.error, self.calls = error, 0
+
+    def post(self, url, **kwargs):
+        self.calls += 1
+        raise self.error
+
+
+@pytest.mark.parametrize('error', [
+    asyncio.TimeoutError(),
+    aiohttp.ClientConnectionError('connection reset'),
+])
+def test_transport_failures_count_as_failed_answers(error):
+    # A provider that never answers must still start the outage clock.
+    session = FailingSession(error)
+    for _ in range(3):
+        with pytest.raises(type(error)):
+            call(session)
+    assert llm_client.response_counts() == (0, 3) and not llm_client.circuit_open()
+    from src import ai_health
+    observed = ai_health.observe(configured=True, circuit_reason='', succeeded=0, failed=3)
+    assert observed['reason'] == 'requests_failed'
+
+
+def test_our_own_cancellation_is_not_a_provider_failure():
+    with pytest.raises(asyncio.CancelledError):
+        call(FailingSession(asyncio.CancelledError()))
+    assert llm_client.response_counts() == (0, 0)
