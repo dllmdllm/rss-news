@@ -149,3 +149,13 @@ def test_empty_reasoning_setting_omits_the_parameter(monkeypatch):
     session = Session(ok('x'))
     call(session)
     assert 'reasoning_effort' not in session.calls[0]['json']
+
+
+def test_only_real_provider_answers_are_counted():
+    session = Session(ok('x'), Response(503, {'error': {'type': 'server_error'}}))
+    call(session)
+    call(session)
+    assert llm_client.response_counts() == (1, 1)
+    llm_client.open_circuit('insufficient_quota')
+    call(Session())
+    assert llm_client.response_counts() == (1, 1), 'a skipped call is not an answer'

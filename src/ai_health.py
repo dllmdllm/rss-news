@@ -43,23 +43,32 @@ _LABELS = {
     "unsupported_country_region_territory": "OpenAI 唔支援呢個地區（香港 IP 會被拒）",
     "not_configured": "未設定 OPENAI_API_KEY",
     "requests_failed": "所有 AI 請求都失敗",
+    "analysis_rejected": "AI 有回覆，但摘要格式全部唔合格",
 }
 
 
-def observe(*, configured: bool, circuit_reason: str, attempted: int, applied: int,
-            probed: bool = True, provider: str = "") -> dict:
+def observe(*, configured: bool, circuit_reason: str, succeeded: int, failed: int,
+            answered: int = 0, applied: int = 0, probed: bool = True, provider: str = "") -> dict:
     """Summarise one build's AI stages. Pure: no I/O.
 
-    ``probed`` is False when the backoff gate skipped AI for this build, so
-    the stored failure stands without counting as a fresh probe.
+    ``succeeded``/``failed`` count provider answers (llm_client); only an
+    actual successful answer proves recovery. A build that sent no request,
+    or too few to judge, is "unobserved" and leaves the stored state alone.
+    ``answered``/``applied`` are the analysis stage's HTTP 200 answers and
+    applied results. ``probed`` is False when the backoff gate skipped AI.
     """
+    failing = lambda reason: {"ok": False, "reason": reason, "probed": probed, "provider": provider}
     if not configured:
-        return {"ok": False, "reason": "not_configured", "probed": probed, "provider": provider}
+        return failing("not_configured")
     if circuit_reason:
-        return {"ok": False, "reason": circuit_reason, "probed": probed, "provider": provider}
-    if attempted >= 3 and applied == 0:
-        return {"ok": False, "reason": "requests_failed", "probed": probed, "provider": provider}
-    return {"ok": True, "reason": ""}
+        return failing(circuit_reason)
+    if answered >= 3 and applied == 0:
+        return failing("analysis_rejected")
+    if succeeded:
+        return {"ok": True, "reason": ""}
+    if failed >= 3:
+        return failing("requests_failed")
+    return {"ok": None, "reason": "", "unobserved": True}
 
 
 def gate(*, now: datetime, provider: str, state: dict | None = None) -> str:
@@ -84,6 +93,8 @@ def _parse(value):
 def evaluate(observation: dict, *, now: datetime, state: dict | None) -> tuple[dict, dict | None]:
     """Fold one observation into the persistent state. Returns (state, event)."""
     state = dict(state or {})
+    if observation.get("unobserved"):
+        return state, None
     if observation.get("ok"):
         event = {"kind": "recovered"} if state.get("alerted_at") else None
         return {}, event

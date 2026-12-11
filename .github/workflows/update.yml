@@ -81,10 +81,13 @@ jobs:
         #   - AI endpoint (api.openai.com, src/llm_client.py) TCP:443
         #     unreachable (DNS or firewall)
         # macOS port: the TCP probe is a Python socket instead of the
-        # PowerShell/.NET TcpClient probe; same host, port and 5s budget.
+        # PowerShell/.NET TcpClient probe; 5s budget. It probes the configured
+        # AI endpoint (OPENAI_BASE_URL secret, default api.openai.com).
         run: |
           python -c "import aiohttp, feedparser, trafilatura, dotenv, zhconv, cloudscraper, bs4, sentence_transformers; print('imports OK')"
-          python -c "import socket; s = socket.create_connection(('api.openai.com', 443), timeout=5); s.close(); print('openai tcp:443 OK')"
+          python -c "import os, socket; from urllib.parse import urlparse; u = urlparse(os.getenv('OPENAI_BASE_URL', '').strip() or 'https://api.openai.com/v1'); s = socket.create_connection((u.hostname, u.port or 443), timeout=5); s.close(); print('AI endpoint tcp OK:', u.hostname)"
+        env:
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
 
       - name: Retain prior public site
         # Only tracked docs are archived; no env, credentials or local reader
@@ -152,6 +155,7 @@ jobs:
         env:
           OPENAI_API_KEY:       ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL:         ${{ secrets.OPENAI_MODEL }}
+          OPENAI_BASE_URL:      ${{ secrets.OPENAI_BASE_URL }}
           NTFY_URL:             "https://oracle-vpn.tailed0df.ts.net:8447"
           NTFY_TOKEN:           ${{ secrets.NTFY_TOKEN }}
           NTFY_TOPIC:           "news-rss"

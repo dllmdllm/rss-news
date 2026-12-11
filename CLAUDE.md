@@ -314,10 +314,13 @@ model: OPENAI_MODEL，預設 gpt-6-luna；max_completion_tokens；reasoning_effo
   call 即刻返 `{"type": "circuit_open"}`，唔再發 request。普通 429／5xx 先 retry。
 - ⚠️ **OpenAI 唔支援香港**（官方支援地區清單冇香港，2026-12-11 核實），清單寫明喺
   唔支援地區用可能會封 account。Mac mini 用香港網絡出街就會收 403。唔好用 VPN／
-  轉發去避；要喺香港用就揀支援香港、兼容 OpenAI 格式嘅 provider（改
-  `OPENAI_BASE_URL`／`OPENAI_MODEL`／key，唔使改 code）。
-- **斷線告警**（`src/ai_health.py`）：fatal 錯即刻、其他全失敗持續 60 分鐘先 ntfy
-  一次，之後每 24 小時提一次，恢復發 🟢。fatal 之後下個 build 起停晒 AI，每 60 分鐘
+  轉發去避；要喺香港用就揀支援香港、兼容 OpenAI 格式嘅 provider（設 repo secret
+  `OPENAI_BASE_URL`／`OPENAI_MODEL`／`OPENAI_API_KEY`，唔使改 code；`update.yml`
+  會傳落 build，pre-flight TCP 檢查亦跟 `OPENAI_BASE_URL` 嘅 host）。
+- **斷線告警**（`src/ai_health.py`）：fatal 錯即刻、其他全失敗（≥3 個失敗回覆、
+  0 個成功）或者分析回覆全部唔合格持續 60 分鐘先 ntfy 一次，之後每 24 小時提一次，
+  恢復發 🟢。⚠️ **只有真正收到 HTTP 200 先算恢復**：一個 build 冇發 request（全部
+  cached、budget 用晒）係「冇觀察」，保留原狀態同 backoff，唔可以當恢復。fatal 之後下個 build 起停晒 AI，每 60 分鐘
   先試一次（endpoint／model 改咗就即刻試），免得冇錢／被封嘅 account 一日俾人打
   72 次。State 喺 `docs/data/ai_health.json`，**一定要喺 `stage_outputs()`**；
   只存機器碼同 endpoint+model 嘅短 hash，永遠唔存 key 或 provider 原文。

@@ -44,6 +44,9 @@ _FINISH_TO_STOP = {"stop": "end_turn", "length": "max_tokens", "content_filter":
 
 _circuit = {"open": False, "reason": ""}
 _unsupported_reasoning = {"model": None}
+# Provider answers seen by this process: the only evidence ai_health accepts
+# for recovery. A build that sent nothing proves nothing either way.
+_responses = {"ok": 0, "failed": 0}
 
 
 def circuit_open() -> bool:
@@ -56,6 +59,12 @@ def circuit_reason() -> str:
 
 def reset_circuit() -> None:
     _circuit.update(open=False, reason="")
+    _responses.update(ok=0, failed=0)
+
+
+def response_counts() -> tuple[int, int]:
+    """(HTTP 200 answers, other answers) received by this process."""
+    return _responses["ok"], _responses["failed"]
 
 
 def open_circuit(reason: str) -> None:
@@ -151,6 +160,7 @@ async def post_messages(
         break
     if metadata is not None:
         metadata["http_status"] = status
+    _responses["ok" if status == 200 and not err else "failed"] += 1
     if is_fatal(err, status):
         _trip(err, status)
     choices = data.get("choices") if isinstance(data.get("choices"), list) else []

@@ -14,13 +14,32 @@ OK = {"ok": True, "reason": ""}
 
 
 def test_observe_reports_configuration_circuit_and_total_failure():
-    assert AH.observe(configured=False, circuit_reason="", attempted=0, applied=0)["reason"] == "not_configured"
-    assert AH.observe(configured=True, circuit_reason="invalid_api_key", attempted=1, applied=0)["reason"] == "invalid_api_key"
-    failed = AH.observe(configured=True, circuit_reason="", attempted=5, applied=0, provider="abc")
+    observe = lambda **kw: AH.observe(**{"configured": True, "circuit_reason": "", "succeeded": 0,
+                                        "failed": 0, **kw})
+    assert observe(configured=False)["reason"] == "not_configured"
+    assert observe(circuit_reason="invalid_api_key", failed=1)["reason"] == "invalid_api_key"
+    failed = observe(failed=5, provider="abc")
     assert (failed["ok"], failed["reason"], failed["provider"]) == (False, "requests_failed", "abc")
-    assert AH.observe(configured=True, circuit_reason="", attempted=5, applied=1) == OK
-    # Nothing to analyse (all cached) is healthy, not a failure.
-    assert AH.observe(configured=True, circuit_reason="", attempted=0, applied=0) == OK
+    assert observe(succeeded=1, failed=4) == OK
+    # Answers arrive, but every analysis fails the summary contract.
+    assert observe(succeeded=6, answered=6, applied=0)["reason"] == "analysis_rejected"
+
+
+def test_a_build_without_provider_answers_proves_nothing():
+    # Nothing to analyse (all cached), or the shared budget ran out before
+    # any request: neither failure nor recovery.
+    assert AH.observe(configured=True, circuit_reason="", succeeded=0, failed=0)["unobserved"]
+    assert AH.observe(configured=True, circuit_reason="", succeeded=0, failed=2)["unobserved"]
+    blocked = {"failing_since": NOW.isoformat(), "reason": "insufficient_quota",
+               "alerted_at": NOW.isoformat(), "probed_at": NOW.isoformat(), "provider": "abc"}
+    quiet = AH.observe(configured=True, circuit_reason="", succeeded=0, failed=0, provider="abc")
+    state, event = AH.evaluate(quiet, now=NOW + timedelta(hours=2), state=blocked)
+    assert event is None and state == blocked
+    # The backoff stays until a real answer arrives.
+    assert AH.gate(now=NOW + timedelta(minutes=30), provider="abc", state=state) == "insufficient_quota"
+    answered = AH.observe(configured=True, circuit_reason="", succeeded=1, failed=0, provider="abc")
+    state, event = AH.evaluate(answered, now=NOW + timedelta(hours=3), state=state)
+    assert event == {"kind": "recovered"} and state == {}
 
 
 def test_quota_alerts_immediately_and_reminds_daily():

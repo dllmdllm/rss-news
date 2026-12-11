@@ -68,7 +68,8 @@ from src.keyword_alert import send_keyword_alerts, sync_watch_keywords_from_vaul
 from src.source_health import check_source_health
 from src.ai_health import check_ai_health, gate as ai_gate, observe as observe_ai_health
 from src.llm_client import (LLM_API_KEY, circuit_reason as llm_circuit_reason,
-                            open_circuit as open_llm_circuit, provider_fingerprint)
+                            open_circuit as open_llm_circuit, provider_fingerprint,
+                            response_counts as llm_response_counts)
 from src.media_fields import repair_thumbnail, repair_inline_images
 from src.boilerplate import strip_known_boilerplate
 from src.media_qa import inventory as media_inventory, run_media_qa, notify_media_qa
@@ -1283,7 +1284,7 @@ async def main():
     old_articles = _load_old_articles()
     articles = None
     source_stats = {}
-    analysis_counts = {"attempted": 0, "applied": 0}
+    analysis_counts = {"answered": 0, "applied": 0}
     # Before the first AI call (title translation runs inside fetch): after a
     # quota/auth/region refusal, skip AI until the hourly probe is due.
     ai_provider = provider_fingerprint()
@@ -1424,7 +1425,7 @@ async def main():
                 _ensure_analysis_defaults(articles)
                 mark_step("analyse", ok=False, error="timeout", seconds=time.monotonic() - t, statistics=stats.snapshot())
             snapshot = stats.snapshot()
-            analysis_counts = {"attempted": snapshot["requests"]["attempted"],
+            analysis_counts = {"answered": snapshot.get("http_status", {}).get("200", 0),
                                "applied": snapshot["results"]["applied"]}
             print('[analyse-statistics] ' + json.dumps(snapshot, sort_keys=True))
         _tlog(f"analyse done {time.monotonic()-t:.1f}s")
@@ -1525,12 +1526,16 @@ async def main():
     # in any of them (the client's circuit is process-wide) is reported. The
     # reason is a short machine code, never provider text.
     t = time.monotonic()
+    succeeded, failed = llm_response_counts()
     observation = observe_ai_health(configured=bool(LLM_API_KEY), circuit_reason=llm_circuit_reason(),
-                                    probed=not ai_skipped, provider=ai_provider, **analysis_counts)
+                                    succeeded=succeeded, failed=failed, probed=not ai_skipped,
+                                    provider=ai_provider, **analysis_counts)
     try:
         await asyncio.wait_for(check_ai_health(observation), timeout=30)
-        mark_step("ai_health", ok=observation["ok"], seconds=time.monotonic() - t,
-                  **({"reason": observation["reason"]} if observation["reason"] else {}))
+        mark_step("ai_health", ok=observation["ok"] is not False, seconds=time.monotonic() - t,
+                  responses={"ok": succeeded, "failed": failed},
+                  **({"reason": observation["reason"]} if observation["reason"] else {}),
+                  **({"unobserved": True} if observation.get("unobserved") else {}))
     except Exception as exc:
         _tlog(f"ai_health: {exc!r}")
         mark_step("ai_health", ok=False, error=repr(exc), seconds=time.monotonic() - t)
