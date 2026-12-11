@@ -218,8 +218,14 @@ GitHub Actions（`.github/workflows/update.yml`）定時執行 `build.py`：
   整批選定檔案64MiB。Git先查大小，HTTP按該commit預期長度逐段SHA256；gzip／deflate
   的傳輸及解壓大小都受限，唔緩衝整份HTTP正文。其他asset／sidecar及所有來源仍8MiB，
   DNS／TLS／redirect、8秒請求、6連線及原有重試界線保留；唔可skip超限檔或當成功。
-- 每日第一個成功 run 發 ntfy heartbeat；失敗 run 發 ntfy 通知
-  （**只喺由綠轉紅嗰下發一次**，連炒唔會洗版；持續斷更嘅提醒由 guardian 負責）
+- 每日第一個成功 run（UTC 日，即 HKT ~08:00）發 ntfy **每日報告**（`tools/daily_report.py`：
+  24 小時文章數、AI 摘要（要有實際摘要文字，空嘅 limited 唔計）同全文覆蓋率、冇新文
+  嘅來源（按該來源最新文章時間，唔係 fetch 結果：304／重複舊文都唔算有新文）、抓取失敗、
+  AI 狀態；有問題放頂兼 priority 4，門檻 `SUMMARY_MIN` 60%／`FULL_TEXT_MIN` 80%／
+  24 小時冇新文／`fetch_status: failed`）。整唔到報告就照發舊式
+  heartbeat。原因：成日「build 綠燈、內容壞咗」冇人知（MiniMax 37 日、Engadget 一個月）。
+  失敗 run 發 ntfy 通知（**只喺由綠轉紅嗰下發一次**，連炒唔會洗版；持續斷更嘅提醒由
+  guardian 負責）
 
 ### Guardian（`.github/workflows/guardian.yml`）
 

@@ -369,7 +369,14 @@ jobs:
             exit 0
           fi
           ts=$(date -u +%H:%M)
-          body=$(python -c 'import json, sys; print(json.dumps({"topic": sys.argv[1], "title": "rss-news heartbeat", "message": sys.argv[2], "priority": 3}))' "$NTFY_TOPIC" "OK rss-news heartbeat $today ${ts}Z")
+          # The heartbeat carries the morning health report (first run of the
+          # UTC day = ~08:00 HKT): 24h article count, AI summary and full-text
+          # coverage, quiet sources, AI state; problems first with priority 4.
+          # If the report cannot be built, send the plain heartbeat instead.
+          body=$(python tools/daily_report.py docs --topic "$NTFY_TOPIC" 2>/dev/null) || body=""
+          if [ -z "$body" ]; then
+            body=$(python -c 'import json, sys; print(json.dumps({"topic": sys.argv[1], "title": "rss-news heartbeat", "message": sys.argv[2], "priority": 3}))' "$NTFY_TOPIC" "OK rss-news heartbeat $today ${ts}Z")
+          fi
           response=$(curl -s -X POST "$NTFY_URL" -H "Authorization: Bearer $NTFY_TOKEN" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
           if printf '%s' "$response" | python -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("id") else 1)' 2>/dev/null; then
             printf '%s\n' "$today" > "$heartbeat_file"
