@@ -23,9 +23,9 @@ rss-news/
 │   ├── panel_digest.py   # 話題聚焦：共識 / 各媒體角度 / 張力（OpenAI）
 │   ├── embed.py          # 語義向量：計算 embeddings → similar.json
 │   ├── breaking_alert.py # 突發通知：ntfy 推送（server 喺 Oracle VPS）
-│   ├── keyword_alert.py  # 慢速關鍵字通道：隨 build（~20 分鐘）比對 WATCH_KEYWORDS（+ trending）→ keyword_alerts.json + ntfy
+│   ├── keyword_alert.py  # 慢速關鍵字通道：隨 build（30 分鐘／夜晚 1 小時）比對 WATCH_KEYWORDS（+ trending）→ keyword_alerts.json + ntfy
 │   ├── fast_watch.py     # 快速關鍵字通道：獨立 ubuntu workflow（5 分鐘），淨查 3 個最快 source 標題，唔碰 docs/data
-│   ├── trends_watch.py   # Google Trends（香港）熱門字：隨 build（~20 分鐘）sync → trending_keywords.txt，自動並入關鍵字監控
+│   ├── trends_watch.py   # Google Trends（香港）熱門字：隨 build（30 分鐘／夜晚 1 小時）sync → trending_keywords.txt，自動並入關鍵字監控
 │   ├── entity_digest.py  # 實體摘要：聚合人物 / 機構 → entities.json
 │   ├── llm_client.py     # OpenAI Chat Completions thin wrapper（共用 HTTP shape、錯誤分類、circuit）
 │   ├── ai_health.py      # AI 斷線偵測：ntfy 告警 + 每小時試一次 → ai_health.json
@@ -68,7 +68,7 @@ rss-news/
 ├── requirements.txt
 └── .github/
     └── workflows/
-        ├── update.yml     # GitHub Actions：每 20 分鐘執行 build.py（job timeout 25 min，Mac mini self-hosted）
+        ├── update.yml     # GitHub Actions：每 30 分鐘（HKT 00:00–06:00 每小時）執行 build.py（job timeout 25 min，Mac mini self-hosted）
         ├── guardian.yml   # 斷更偵測 + wedge run 清理（ubuntu，每 30 分鐘）
         └── fast-watch.yml # 快速關鍵字通道（ubuntu，5 分鐘一次，00:00-07:00 HKT 除外）
 ```
@@ -195,7 +195,11 @@ python build.py
 
 ## 自動化
 
-GitHub Actions（`.github/workflows/update.yml`）每 20 分鐘執行一次 `build.py`：
+GitHub Actions（`.github/workflows/update.yml`）定時執行 `build.py`：
+- **排程（2026-12-11 owner 指定）**：HKT 07:00–23:30 每 30 分鐘、HKT 00:00–06:00
+  每小時（cron 係 UTC：`*/30 0-15,23` 同 `0 16-22`）；一日 41 次。guardian 夜間
+  （HKT 00:00–07:59）stale 門檻用 `STALE_MIN_NIGHT` 150 分鐘，日間 75 分鐘。
+  改排程要同時改 guardian 門檻同 `test_publication_loop` 嘅 cron assertion
 - **job timeout：25 分鐘**（防止卡住無限等待；要預留網絡差嗰日 checkout 可以食 10 分鐘——2026-06-10 實測，16 分鐘上限令成朝零 push）
 - 若 `docs/data/` 有變更則自動 commit & push（最多 retry 3 次 fetch/resync/push）
 - **publication gates 喺 push 之前跑**（2026-10-12 用戶要求更新）：先跑 offline
@@ -262,7 +266,7 @@ Ubuntu。「網站冇 update」十居其九係 runner 層出事，唔係 build.p
 - **Skill：`skills/project-conventions/SKILL.md`** — 指返落面「設計決定」一節（唔再複製內容，見下面 ✅ 註）
 - **Skill：`skills/add-feed-source/SKILL.md`**（user-invocable `/add-feed-source`）— 加新 RSS / 新聞源嘅 workflow：分類、parser 選型、feeds.py entry、smoke test、CLAUDE.md 同步
 - **Skill：`skills/diagnose-feed/SKILL.md`**（user-invocable `/diagnose-feed`）— 單一 feed triage：跑 `diagnose.py <name-pattern>`，stage 化打印 fetch → scrape → preview（可選 `--analyse`），唔使等 15 min GH Actions cycle 就 pinpoint 邊個 stage 壞咗
-- **Skill：`skills/release-frontend/SKILL.md`**（user-invocable `/release-frontend`）— 前端 release checklist：verify SW cache bump → `pytest tests/test_frontend.py` → vendor `?v=` token → conventional commit → push（注意 `update.yml` push event path filter 唔包 `docs/**`，前端 push 唔會自動 trigger workflow，要等 20 min cron 或手動 dispatch）
+- **Skill：`skills/release-frontend/SKILL.md`**（user-invocable `/release-frontend`）— 前端 release checklist：verify SW cache bump → `pytest tests/test_frontend.py` → vendor `?v=` token → conventional commit → push（注意 `update.yml` push event path filter 唔包 `docs/**`，前端 push 唔會自動 trigger workflow，要等下一個排程（30 分鐘／夜晚 1 小時）或手動 dispatch）
 - **Subagent：`agents/async-timeout-reviewer.md`** — review 任何 timeout 改動（`asyncio.wait_for` / cloudscraper fallback / GH Actions `timeout-minutes`），確保三層 nested timeout 唔會錯位
 - **Subagent：`agents/feed-parser-reviewer.md`** — review `src/scrape.py` 嘅 per-site parser 改動（`_build_hk01_content` / `_build_tvb_content` / `_NOWSNEWS_JUNK_RE` / `_add_featured_image` / cloudscraper fallback），catch silent regression（parser 返空 → fallback trafilatura → SEO preview only）
 - **Global Skill：`andrej-karpathy-skills:karpathy-guidelines`**（user-scope plugin，唔喺本 repo 入面）— 寫 / review / refactor code 時應該套用，避免 overcomplication、做 surgical change、surface assumptions、define verifiable success criteria
@@ -327,8 +331,8 @@ model: OPENAI_MODEL，預設 gpt-6-luna；max_completion_tokens；reasoning_effo
   唔合格持續 60 分鐘先 ntfy 一次，之後每 24 小時提一次，
   恢復發 🟢。⚠️ **只有真正收到 HTTP 200 先算恢復**：一個 build 冇發 request（全部
   cached、budget 用晒）係「冇觀察」，保留原狀態同 backoff，唔可以當恢復。fatal 之後下個 build 起停晒 AI，每 60 分鐘
-  先試一次（endpoint／model 改咗就即刻試），免得冇錢／被封嘅 account 一日俾人打
-  72 次。State 喺 `docs/data/ai_health.json`，**一定要喺 `stage_outputs()`**；
+  先試一次（endpoint／model 改咗就即刻試），免得冇錢／被封嘅 account 每個 build
+  都俾人打。State 喺 `docs/data/ai_health.json`，**一定要喺 `stage_outputs()`**；
   只存機器碼同 endpoint+model 嘅短 hash，永遠唔存 key 或 provider 原文。
 - 換 model／provider 會令 `ANALYSIS_VERSION` 等版本 hash 改變：舊分析唔會綁落新輸入，
   照正常配額重做。

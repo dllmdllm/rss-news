@@ -6,7 +6,8 @@
 #      so anything older means the runner worker hung and nobody will ever
 #      enforce the timeout — observed 2026-06-08: one run hung 6h41m and 58
 #      queued runs superseded each other for 14h)
-#   2. checks the age of the last data commit; if >75 min it re-dispatches
+#   2. checks the age of the last data commit; if >75 min (150 min during
+#      HKT 00:00–07:59, when update.yml runs hourly) it re-dispatches
 #      update.yml (covers GitHub cron drop-outs AND post-wedge recovery)
 #   3. ntfy-alerts on the fresh->stale transition (re-alert at most every
 #      6h while stale) and sends a recovery message on stale->fresh
@@ -38,6 +39,9 @@ jobs:
       NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
       NTFY_TOPIC: "news-rss"
       STALE_MIN: "75"
+      # update.yml runs every 30 min by day but hourly HKT 00:00–06:00, so
+      # night uses the same 2.5 missed intervals instead of 75 min.
+      STALE_MIN_NIGHT: "150"
       WEDGE_MIN: "40"
       REALERT_SEC: "21600"
     steps:
@@ -99,7 +103,10 @@ jobs:
 
           pending_delivery=false
           status="ok"
-          if [ "$age_min" -ge "$STALE_MIN" ]; then
+          stale_min=$STALE_MIN
+          hkt_hour=$(( ((now + 8 * 3600) / 3600) % 24 ))
+          if [ "$hkt_hour" -lt 8 ]; then stale_min=${STALE_MIN_NIGHT:-$STALE_MIN}; fi
+          if [ "$age_min" -ge "$stale_min" ]; then
             status="stale"
             echo "stale -> re-dispatching update.yml"
             if gh workflow run update.yml -R "$GITHUB_REPOSITORY"; then
