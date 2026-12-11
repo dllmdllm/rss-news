@@ -523,6 +523,20 @@ Trust is limited to the resolved RSS checkout per Git command. No wildcard,
 permanent trust, ownership, credential or branch-protection change is authorized
 by routine publication. See `GIT-RUNBOOK.md` for operator checks and rollback.
 
+### `site` branch：data 搬離 main（2026-12-11 起分步進行）
+
+Repo 已經 6.1 GB，因為每個 build 都將 generated data commit 入 main。計劃：
+1. ✅（試行中）`update.yml` 嘅 `Publish site branch`：發布之後將同一個 revision 嘅
+   `docs/` + `config/` 砌成**一個冇 parent 嘅 commit**，`push --force` 去 `site`，
+   每個 build 蓋過，history 唔會累積。Pages 仲係由 main 出，呢步失敗只 warn。
+2. ⬜ Owner 喺 GitHub Settings → Pages 將 source 改做 `site` branch（`/docs`）
+3. ⬜ 確認公開網站同 `site` 一致之後，先停止 commit data 入 main，guardian／
+   fast-watch／verify 改讀 `site`
+4. ⬜ 清走舊 history 要改寫 history，另外決定
+
+⚠️ `site` 嘅 force push 只限呢個 branch；main 嘅發布規則（唔 force、mixed reset
+restack）唔變。
+
 ### 圖片 hotlink 保護
 
 `docs/article.html` 所有 `<img>` 設有：
