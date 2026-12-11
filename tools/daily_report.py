@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.ai_health import _LABELS as AI_LABELS  # noqa: E402
-from src.source_health import ZERO_ALERT_AFTER_HOURS  # noqa: E402
+from src.source_health import ZERO_ALERT_AFTER_HOURS as SILENT_HOURS  # noqa: E402
 
 HKT = timezone(timedelta(hours=8))
 WINDOW_HOURS = 24
@@ -63,7 +63,10 @@ def build_report(docs: Path, now: datetime | None = None) -> dict:
               if (dt := _when(a.get("date"))) is not None and since <= dt <= now + timedelta(minutes=5)]
 
     eligible = [a for a in recent if (a.get("content_quality") or {}).get("text_status") not in _NOT_ANALYSABLE]
-    summarised = sum(1 for a in eligible if a.get("analysis_status") == "available")
+    # A valid but empty "limited" analysis is also "available": count only
+    # articles that actually show a summary (partial ones included).
+    summarised = sum(1 for a in eligible if a.get("analysis_status") == "available"
+                     and (str(a.get("summary") or "").strip() or a.get("summary_points")))
     full_text = sum(1 for a in recent if (a.get("content_quality") or {}).get("fallback") == "none")
     body_failed = sum(1 for a in recent if a.get("body_status") == "failed")
 
@@ -80,24 +83,38 @@ def build_report(docs: Path, now: datetime | None = None) -> dict:
     if recent and full_text / len(recent) < FULL_TEXT_MIN:
         issues.append(f"全文得 {_share(full_text, len(recent))}，低過 {round(FULL_TEXT_MIN * 100)}%")
 
-    # Sources: a run of zero articles (source_health) and current fetch errors.
-    health = (_read(data / "source_health.json", {}) or {}).get("sources") or {}
-    quiet = []
-    for name, state in sorted(health.items()):
-        zero_since = _when((state or {}).get("zero_since"))
-        if zero_since is None:
-            continue
-        gap = now - zero_since
-        if gap >= timedelta(hours=ZERO_ALERT_AFTER_HOURS):
+    # Sources: silence is measured from each source's newest article, not
+    # from fetch results (a frozen feed can keep answering 304 or re-listing
+    # old items). A source without any article in the index has been silent
+    # for longer than the retained window.
+    latest = {}
+    for a in index.get("articles", []):
+        dt = _when(a.get("date"))
+        if dt is not None and dt <= now + timedelta(minutes=5):
+            source = a.get("source")
+            if source and (source not in latest or dt > latest[source]):
+                latest[source] = dt
+    quiet, failed_fetch, partial_fetch = [], [], []
+    for name, info in sorted((index.get("sources") or {}).items()):
+        newest = latest.get(name)
+        gap = now - newest if newest else None
+        if gap is None:
+            issues.append(f"{name} 超過 {SILENT_HOURS} 小時冇新文")
+        elif gap >= timedelta(hours=SILENT_HOURS):
             issues.append(f"{name} {_hours(gap)}冇新文")
         elif gap >= timedelta(hours=QUIET_SOURCE_HOURS):
             quiet.append(f"{name}（{_hours(gap)}）")
+        status = info.get("fetch_status") if isinstance(info, dict) else None
+        if status == "failed":
+            failed_fetch.append(name)
+        elif status == "partial":
+            partial_fetch.append(name)
+    if failed_fetch:
+        issues.append("今次抓取失敗：" + "、".join(failed_fetch))
     if quiet:
         lines.append("暫時冇新文：" + "、".join(quiet))
-    failing = sorted(name for name, info in (index.get("sources") or {}).items()
-                     if isinstance(info, dict) and info.get("fetch_status") not in (None, "success", "not_modified"))
-    if failing:
-        lines.append("今次抓取出錯：" + "、".join(failing))
+    if partial_fetch:
+        lines.append("今次只抓到部分：" + "、".join(partial_fetch))
 
     ai = _read(data / "ai_health.json")
     if ai is None:
