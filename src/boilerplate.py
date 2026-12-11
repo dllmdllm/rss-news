@@ -134,14 +134,13 @@ def _weekendhk(root: Tag) -> bool:
         blocks = [child for child in question.parent.children if isinstance(child, Tag)]
         run, j = [], blocks.index(question)
         while j < len(blocks) and _is_faq_question(blocks[j]):
-            answers = []
-            j += 1
-            while j < len(blocks) and _is_faq_answer(blocks[j]):
-                answers.append(blocks[j])
-                j += 1
-            if not answers:
+            # Every stored FAQ question has exactly one answer paragraph
+            # (144 of 144): a following paragraph such as an image credit
+            # is article content and stays.
+            if j + 1 >= len(blocks) or not _is_faq_answer(blocks[j + 1]):
                 break
-            run += [blocks[j - len(answers) - 1], *answers]
+            run += [blocks[j], blocks[j + 1]]
+            j += 2
         # An article's own question is never removed: the run must carry the
         # FAQ's campaign links.
         if not run or not any(_FAQ_LINK in (a.get("href") or "") for node in run for a in node.find_all("a")):

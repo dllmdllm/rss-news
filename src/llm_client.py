@@ -147,7 +147,12 @@ async def post_messages(
             timeout=aiohttp.ClientTimeout(total=timeout, connect=connect),
         ) as resp:
             status = resp.status
-            data = await resp.json(content_type=None)
+            try:
+                data = await resp.json(content_type=None)
+            except ValueError:
+                # A gateway can answer 401/403 with an HTML page: keep the
+                # status so the answer is still classified and counted.
+                data = None
         data = data if isinstance(data, dict) else {}
         err = data.get("error") if isinstance(data.get("error"), dict) else {}
         # A model without reasoning support rejects the parameter: send the
@@ -160,7 +165,8 @@ async def post_messages(
         break
     if metadata is not None:
         metadata["http_status"] = status
-    _responses["ok" if status == 200 and not err else "failed"] += 1
+    answered = status == 200 and not err and isinstance(data.get("choices"), list)
+    _responses["ok" if answered else "failed"] += 1
     if is_fatal(err, status):
         _trip(err, status)
     choices = data.get("choices") if isinstance(data.get("choices"), list) else []

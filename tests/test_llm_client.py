@@ -159,3 +159,21 @@ def test_only_real_provider_answers_are_counted():
     llm_client.open_circuit('insufficient_quota')
     call(Session())
     assert llm_client.response_counts() == (1, 1), 'a skipped call is not an answer'
+
+
+class HtmlResponse(Response):
+    async def json(self, **kwargs):
+        raise ValueError('Expecting value: line 1 column 1 (char 0)')
+
+
+@pytest.mark.parametrize('status', [401, 403])
+def test_non_json_auth_refusal_still_trips_the_circuit_and_is_counted(status):
+    raw, err, got = call(Session(HtmlResponse(status, None)))
+    assert (raw, got) == ('', status)
+    assert llm_client.circuit_open() and llm_client.circuit_reason() == f'http_{status}'
+    assert llm_client.response_counts() == (0, 1)
+
+
+def test_a_200_without_choices_is_not_counted_as_an_answer():
+    call(Session(HtmlResponse(200, None)))
+    assert llm_client.response_counts() == (0, 1) and not llm_client.circuit_open()

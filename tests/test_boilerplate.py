@@ -140,3 +140,11 @@ def test_future_dated_rows_are_not_carried_forward(tmp_path, monkeypatch):
                   date=(datetime.now(timezone.utc) - timedelta(hours=2)).isoformat())
     merged = build._merge_missing_sources([], [future, recent], {})
     assert [a['id'] for a in merged] == ['r']
+
+
+def test_faq_removal_keeps_a_credit_right_after_the_last_answer():
+    body = ('<p>正文。</p><p>還有什麼演唱會消息？<i></i></p>'
+            '<p>即睇：<a href="https://www.gotrip.hk/x/?utm_source=faq">時間表</a></p>'
+            '<p>圖片來源：官方圖片</p>')
+    result, changed = clean(body, 'GoTrip')
+    assert changed and '圖片來源：官方圖片' in result and 'utm_source=faq' not in result
