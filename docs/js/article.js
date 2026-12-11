@@ -41,8 +41,14 @@
     negative: { emoji: "😟", label: "負面" },
   };
 
+  // 未分析嘅文只有 build 補嘅預設「neutral」，唔係 AI 判斷，唔好顯示。
+  function analysedSentiment(article) {
+    if (!article || (article.analysis_status && article.analysis_status !== "available")) return "";
+    return SENTIMENT_META[article.sentiment] ? article.sentiment : "";
+  }
+
   function sentimentChip(article) {
-    const key = article && article.sentiment;
+    const key = analysedSentiment(article);
     const meta = SENTIMENT_META[key];
     if (!meta) return "";
     return `<span class="sentiment sent-${key}" title="AI 判斷嘅報道情緒">${meta.emoji} ${meta.label}</span>`;
@@ -333,7 +339,9 @@
     // 會冧晒，連本身已經攞到嘅文章標題/meta 都跌落「載入失敗」畫面——
     // 本來應該可以優雅降級做「暫時未有全文內容」（2026-07-21 audit
     // finding）。
-    const data = await readJson('data/articles.json');
+    // articles.json 係成份文章清單（~5 MB，gzip ~800 KB）；8 秒喺慢速流動網絡
+    // 會超時令成頁開唔到，所以呢個 request 俾多啲時間。
+    const data = await readJson('data/articles.json', 20000);
     if (!data) throw new Error("讀取文章列表失敗");
     window.RssReaderState?.registerAliases(data.articles);
     const article = (data.articles || []).find((row) => row.id === id || (row.id_aliases || []).includes(id));
@@ -403,7 +411,7 @@
       ["分類", article.category || "-"],
       ["話題", article.topic || "-"],
       // 同 eyebrow 嗰粒 chip 用同一組字，唔好一邊「負面」一邊 raw「negative」
-      ["情緒", (SENTIMENT_META[article.sentiment] || {}).label || article.sentiment || "-"],
+      ["情緒", (SENTIMENT_META[analysedSentiment(article)] || {}).label || "-"],
     ].map(([key, value]) => `<li><span>${esc(key)}</span><strong>${esc(value)}</strong></li>`).join("");
 
     const sameSourceSeenTitles = new Set([titleKey(article)].filter(Boolean));

@@ -518,6 +518,12 @@
         text-align: center;
         white-space: nowrap;
       }
+      /* 320px 闊（iPhone SE 1／細 Android）六粒掣差 2px 放唔落，「AI」被切邊。 */
+      @media (max-width: 340px) {
+        .mobile-back { padding: 7px 8px; }
+        .toolbar-actions { gap: 4px; }
+        .tool { padding: 7px 7px; }
+      }
       .article-head {
         padding-bottom: 14px;
         margin-bottom: 14px;
@@ -713,11 +719,11 @@
       </section>
     </aside>
   </div>
-  <script src="js/common.js?v=20261023-summary-depth"></script>
+  <script src="js/common.js?v=20261211-review"></script>
   <script src="js/reader-state.js?v=20261012-reader"></script>
   <script src="js/article-reading.js?v=20261022-reader-controls"></script>
   <script src="js/source-evidence.js"></script>
   <script src="js/article-evidence.js?v=20261023-summary-depth"></script>
-  <script src="js/article.js?v=20261023-summary-depth"></script>
+  <script src="js/article.js?v=20261211-review"></script>
 </body>
 </html>
