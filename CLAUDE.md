@@ -317,8 +317,9 @@ model: OPENAI_MODEL，預設 gpt-6-luna；max_completion_tokens；reasoning_effo
   轉發去避；要喺香港用就揀支援香港、兼容 OpenAI 格式嘅 provider（設 repo secret
   `OPENAI_BASE_URL`／`OPENAI_MODEL`／`OPENAI_API_KEY`，唔使改 code；`update.yml`
   會傳落 build，pre-flight TCP 檢查亦跟 `OPENAI_BASE_URL` 嘅 host）。
-- **斷線告警**（`src/ai_health.py`）：fatal 錯即刻、其他全失敗（≥3 個失敗回覆、
-  0 個成功）或者分析回覆全部唔合格持續 60 分鐘先 ntfy 一次，之後每 24 小時提一次，
+- **斷線告警**（`src/ai_health.py`）：fatal 錯即刻、其他全失敗（≥3 個失敗、0 個成功；
+  連線／TLS／timeout 都計失敗，我哋自己 budget 嘅 cancel 唔計）或者分析回覆全部
+  唔合格持續 60 分鐘先 ntfy 一次，之後每 24 小時提一次，
   恢復發 🟢。⚠️ **只有真正收到 HTTP 200 先算恢復**：一個 build 冇發 request（全部
   cached、budget 用晒）係「冇觀察」，保留原狀態同 backoff，唔可以當恢復。fatal 之後下個 build 起停晒 AI，每 60 分鐘
   先試一次（endpoint／model 改咗就即刻試），免得冇錢／被封嘅 account 一日俾人打

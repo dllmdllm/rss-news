@@ -10,6 +10,7 @@ request returned HTTP 429 and each build still spent about 370 seconds retrying.
 A billing/quota/auth failure now opens a per-process circuit: later calls in the
 same build return immediately with ``{"type": "circuit_open"}`` and no request.
 """
+import asyncio
 import hashlib
 import os
 from urllib.parse import urlparse
@@ -137,22 +138,30 @@ async def post_messages(
     if REASONING_EFFORT and _unsupported_reasoning["model"] != LLM_MODEL:
         payload["reasoning_effort"] = REASONING_EFFORT
     for _attempt in range(2):
-        async with session.post(
-            LLM_URL,
-            headers={
-                "Authorization": f"Bearer {LLM_API_KEY}",
-                "Content-Type":  "application/json",
-            },
-            json=dict(payload),
-            timeout=aiohttp.ClientTimeout(total=timeout, connect=connect),
-        ) as resp:
-            status = resp.status
-            try:
-                data = await resp.json(content_type=None)
-            except ValueError:
-                # A gateway can answer 401/403 with an HTML page: keep the
-                # status so the answer is still classified and counted.
-                data = None
+        try:
+            async with session.post(
+                LLM_URL,
+                headers={
+                    "Authorization": f"Bearer {LLM_API_KEY}",
+                    "Content-Type":  "application/json",
+                },
+                json=dict(payload),
+                timeout=aiohttp.ClientTimeout(total=timeout, connect=connect),
+            ) as resp:
+                status = resp.status
+                try:
+                    data = await resp.json(content_type=None)
+                except ValueError:
+                    # A gateway can answer 401/403 with an HTML page: keep the
+                    # status so the answer is still classified and counted.
+                    data = None
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            # Connection, TLS and timeout failures never produce an
+            # answer: count them, or a provider that never responds would
+            # leave every build "unobserved" and no outage alert would
+            # fire. Cancellation (our own budget) is not a failure.
+            _responses["failed"] += 1
+            raise
         data = data if isinstance(data, dict) else {}
         err = data.get("error") if isinstance(data.get("error"), dict) else {}
         # A model without reasoning support rejects the parameter: send the
