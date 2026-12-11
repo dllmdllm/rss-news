@@ -764,33 +764,117 @@ def remove_duplicate_leading_thumbnail(content: str, thumbnail: str | None) -> t
     return str(soup), True
 
 
+def _needs_body(article: dict) -> bool:
+    fallback = (article.get("content_quality") or {}).get("fallback", "")
+    return not article.get("content") or fallback.startswith("rss-") or fallback == "minimal"
+
+
+def _verified_prior_body(article: dict, previous: dict | None):
+    """The previous build's verified full body for the same identity, or None."""
+    if not previous or not article.get("url") or identity_key(previous) != identity_key(article):
+        return None
+    record = _load_old_content_record(article["id"])
+    quality = (record or {}).get("quality") or {}
+    # Length alone cannot prove full text. Legacy unknown/reused records
+    # and RSS bodies must never acquire verified-full provenance.
+    if (not record or not record.get("content") or quality.get("fallback") != "none" or
+            text_status(dict(previous, content=record['content'], content_quality=quality)) not in {'available', 'withdrawn'}):
+        return None
+    actual = hashlib.sha256(record['content'].encode('utf-8')).hexdigest()
+    if any(expected and expected != actual for expected in
+           (record.get('content_hash'), previous.get('content_hash'))):
+        return None
+    return record, quality
+
+
+def _restore_body(article: dict, previous: dict, record: dict, quality: dict) -> None:
+    article["content"] = record["content"]
+    bind_current_body_hash(article)
+    article["content_quality"] = dict(quality)
+    article["thumbnail"] = previous.get("thumbnail")
+    if record.get('content_capture'):
+        article['content_capture'] = record['content_capture']
+    article["body_status"] = "available"
+
+
+def _hydrate_verified_bodies(articles: list, old_articles: list) -> int:
+    """Before scraping, reuse the previous build's verified full bodies.
+
+    Feeds re-list articles that were already scraped. Without this every
+    re-listed article re-entered the per-source scrape queue still labelled
+    'pending-budget', took the slots first and new articles starved (am730:
+    351 of 391 rows mislabelled, 2026-12-11 review). Restored rows are only
+    refreshed with slots left after missing bodies (scrape.scrape_all).
+    """
+    old_by_id = {a["id"]: a for a in old_articles}
+    restored = 0
+    for article in articles:
+        # A budget deferral is not a fetch attempt: it must not leave a
+        # "latest attempt failed" notice on a stored full body.
+        if (article.get("content_retention") or {}).get("latest_fallback") == "rss-budget":
+            article.pop("content_retention", None)
+        if not _needs_body(article):
+            continue
+        previous = old_by_id.get(article["id"])
+        verified = _verified_prior_body(article, previous)
+        if not verified:
+            continue
+        _restore_body(article, previous, *verified)
+        retention = previous.get("content_retention") or {}
+        if retention.get("latest_error") and retention.get("latest_fallback") != "rss-budget":
+            # The latest real attempt is still the failed one.
+            article["content_retention"] = dict(retention)
+        article["_refresh_body"] = True
+        restored += 1
+    return restored
+
+
+_STICKY_DENIALS = {"rss-blocked", "rss-tls-error", "rss-unsafe-url"}
+
+
+def _carry_known_denials(articles: list, old_articles: list) -> int:
+    """Remember a refused article page across builds.
+
+    Feed rows are rebuilt every cycle, so a denial recorded on last build's
+    row never reached scrape's cache check and the same refused page was
+    requested again every 20 minutes. For the public WordPress API sources
+    an origin error counts too: 法庭線 answered HTTP 520 to ~1,150 requests a
+    day while its API already supplies the body (2026-12-11 review).
+    """
+    old_by_id = {a["id"]: a for a in old_articles}
+    carried = 0
+    for article in articles:
+        if not _needs_body(article) or article.get("body_status") == "available":
+            continue
+        previous = old_by_id.get(article["id"])
+        if (not previous or previous.get("body_status") != "failed" or not previous.get("scrape_error")
+                or identity_key(previous) != identity_key(article)):
+            continue
+        fallback = (previous.get("content_quality") or {}).get("fallback", "")
+        wordpress = article.get("collection_method") == "wordpress-public-posts"
+        if fallback in _STICKY_DENIALS or (wordpress and fallback == "rss-http-error"):
+            article["_known_denial"] = (fallback, previous["scrape_error"])
+            carried += 1
+    return carried
+
+
 def _retain_verified_content(articles: list, old_articles: list) -> None:
     """Select same-URL verified bodies before translation/analysis and saving."""
     old_by_id = {a["id"]: a for a in old_articles}
     for article in articles:
+        if not _needs_body(article):
+            continue
         fallback = (article.get("content_quality") or {}).get("fallback", "")
-        if article.get("content") and not (fallback.startswith("rss-") or fallback == "minimal"):
-            continue
         previous = old_by_id.get(article["id"])
-        if not previous or not article.get("url") or identity_key(previous) != identity_key(article):
+        verified = _verified_prior_body(article, previous)
+        if not verified:
             continue
-        record = _load_old_content_record(article["id"])
-        quality = (record or {}).get("quality") or {}
-        # Length alone cannot prove full text. Legacy unknown/reused records
-        # and RSS bodies must never acquire verified-full provenance.
-        if (not record or not record.get("content") or quality.get("fallback") != "none" or
-                text_status(dict(previous, content=record['content'], content_quality=quality)) not in {'available', 'withdrawn'}):
+        record = verified[0]
+        _restore_body(article, previous, *verified)
+        if fallback == "rss-budget":
+            # Not attempted this cycle: nothing failed, nothing to disclose.
+            article.pop("content_retention", None)
             continue
-        actual = hashlib.sha256(record['content'].encode('utf-8')).hexdigest()
-        if any(expected and expected != actual for expected in
-               (record.get('content_hash'), previous.get('content_hash'))):
-            continue
-        article["content"] = record["content"]
-        bind_current_body_hash(article)
-        article["content_quality"] = dict(quality)
-        article["thumbnail"] = previous.get("thumbnail")
-        if record.get('content_capture'):
-            article['content_capture'] = record['content_capture']
         article["content_retention"] = {
             "scraped_at": (record.get('content_capture') or {}).get('observed_at') or record.get("scraped_at"),
             "latest_fallback": fallback or "unavailable",
@@ -1247,6 +1331,10 @@ async def main():
         _tlog(f"fetch done {time.monotonic()-t:.1f}s ({len(articles)} articles)")
 
         articles = _merge_missing_sources(articles, old_articles, source_stats)
+        restored = _hydrate_verified_bodies(articles, old_articles)
+        denied = _carry_known_denials(articles, old_articles)
+        if restored or denied:
+            _tlog(f"before scrape: reused {restored} verified bodies, {denied} known denials")
 
         # --- retranslate (hard cap 45s) ---
         t = time.monotonic()
