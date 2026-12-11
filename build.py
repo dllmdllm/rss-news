@@ -42,7 +42,7 @@ load_dotenv()
 
 from bs4 import BeautifulSoup
 
-from src.fetch   import ARTICLE_MAX_AGE_HOURS, fetch_all, retranslate_english_titles
+from src.fetch   import ARTICLE_MAX_AGE_HOURS, FUTURE_DATE_TOLERANCE, fetch_all, retranslate_english_titles
 from src.scrape  import content_quality, scrape_all
 from src.analyse import (
     _ensure_analysis_defaults,
@@ -70,6 +70,7 @@ from src.ai_health import check_ai_health, gate as ai_gate, observe as observe_a
 from src.llm_client import (LLM_API_KEY, circuit_reason as llm_circuit_reason,
                             open_circuit as open_llm_circuit, provider_fingerprint)
 from src.media_fields import repair_thumbnail, repair_inline_images
+from src.boilerplate import strip_known_boilerplate
 from src.media_qa import inventory as media_inventory, run_media_qa, notify_media_qa
 from src.trends_watch import sync_trending_keywords
 from src.entity_digest import canonical_entity, generate_entity_digests
@@ -928,9 +929,15 @@ def _finalize_article_body(a):
             fallback = 'reused'
         a['content'] = content
         a['content_quality'] = content_quality(content, source=a.get('source', ''), fallback=fallback)
+    # Exact source-verified boilerplate (src/boilerplate.py), before the
+    # hero dedupe so a removed stamp can no longer hide a leading duplicate.
+    content, was_cleaned = strip_known_boilerplate(content, a.get('source', ''))
+    if was_cleaned:
+        flags['cleaned'] = True
     content, was_deduped = remove_duplicate_leading_thumbnail(content, a.get('thumbnail'))
     if was_deduped:
         flags['deduped'] = True
+    if was_deduped or was_cleaned:
         # An RSS fallback can contain only the hero image. Removing that
         # duplicate must not publish an empty sidecar.
         remainder = BeautifulSoup(content, "html.parser")
@@ -1184,7 +1191,9 @@ def _merge_missing_sources(articles: list, old_articles: list, source_stats: dic
                 continue
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=timezone.utc)
-            if dt <= cutoff:
+            # A future date never ages out of the window (see
+            # fetch._exclude_future_rows); do not carry such a row forward.
+            if dt <= cutoff or dt > datetime.now(timezone.utc) + FUTURE_DATE_TOLERANCE:
                 continue
             # Hydrate content from previous build so scrape_all can skip it.
             # articles.json no longer stores `content` inline (split into

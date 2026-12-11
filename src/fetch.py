@@ -54,6 +54,38 @@ def _item(feed, url, status, reason=''):
                             'status': status, 'reason': reason})
 
 
+FUTURE_DATE_TOLERANCE = timedelta(minutes=5)
+
+
+def _exclude_future_rows(rows, feed, now=None):
+    """Drop rows dated in the future: they never age out of the 30h window.
+
+    A 星島頭條 RSS item dated 2027-03-10 (its page said 2026-12-10) stayed in
+    the data indefinitely while the site hid it (2026-12-11 review). Only the
+    public WordPress fetcher had this bound before.
+    """
+    latest = (now or datetime.now(timezone.utc)) + FUTURE_DATE_TOLERANCE
+    kept = []
+    for row in rows:
+        try:
+            published = _as_utc(datetime.fromisoformat(str(row.get('date') or '').replace('Z', '+00:00')))
+        except ValueError:
+            kept.append(row)
+            continue
+        if published <= latest:
+            kept.append(row)
+            continue
+        key = _make_id(str(row.get('url')))
+        for item in _intake(feed)['items']:
+            if item.get('key') == key and item.get('status') == 'accepted':
+                item.update(status='excluded', reason='future-publication-date')
+                break
+        else:
+            _item(feed, row.get('url'), 'excluded', 'future-publication-date')
+        print(f"[fetch] {feed['name']}: skipped item dated in the future ({row.get('date')})")
+    return kept
+
+
 def _bounded_rows(rows, feed, discovered=None, *, limit=None):
     """Account for a finite, response-size-bounded index without an article cap.
 
@@ -1568,7 +1600,7 @@ async def fetch_all() -> tuple[list, dict]:
         accepted = [row for row in batch if valid_article_url(row.get('url'))]
         if len(accepted) != len(batch):
             error = error or 'publisher supplied invalid article URL'
-        batch = accepted
+        batch = _exclude_future_rows(accepted, feed_info)
         source_stats[feed_info["name"]] = {
             "category":     feed_info["category"],
             "count":        len(batch),
