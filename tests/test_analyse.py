@@ -78,7 +78,7 @@ def test_failed_corrected_input_refresh_evicts_old_analysis(tmp_path, monkeypatc
     path = tmp_path / "analyses.json"
     path.write_text(json.dumps({"same": old}))
     monkeypatch.setattr(analyse, "CACHE_PATH", path)
-    monkeypatch.setattr(analyse, "MINIMAX_API_KEY", "mock")
+    monkeypatch.setattr(analyse, "OPENAI_API_KEY", "mock")
     async def failed(*args):
         return None
     monkeypatch.setattr(analyse, "_analyse_batch", failed)
@@ -384,7 +384,7 @@ def test_analyse_one_treats_none_slot_as_parse_failure(monkeypatch):
 
 
 def test_analyse_all_sets_defaults_without_api_key(monkeypatch):
-    monkeypatch.setattr(analyse, "MINIMAX_API_KEY", "")
+    monkeypatch.setattr(analyse, "OPENAI_API_KEY", "")
 
     articles = [{"id": "a", "title": "No key", "url": "https://example.com/a"}]
 

@@ -146,7 +146,8 @@ def test_failed_transition_is_retried_next_build(tmp_path, monkeypatch, recovery
         return 200
     monkeypatch.setattr(SH, '_send_ntfy', send)
     stats = _stats(A=3 if recovery else 0)
-    asyncio.run(SH.check_source_health(stats, now=NOW))
+    with pytest.raises(RuntimeError):
+        asyncio.run(SH.check_source_health(stats, now=NOW))
     assert SH._load_state() == initial
     asyncio.run(SH.check_source_health(stats, now=NOW+timedelta(minutes=20)))
     assert len(calls) == 2
@@ -181,3 +182,66 @@ def test_304_is_successful_observation_not_an_empty_parse():
     state, events = SH.evaluate_sources(stats, now=NOW)
     assert state['sources'] == {}
     assert events == []
+
+
+def test_pipeline_ratio_ignores_restored_rows_and_accepts_304(monkeypatch, tmp_path):
+    monkeypatch.setattr(SH, 'PIPELINE_STATE_PATH', tmp_path/'pipeline.json')
+    result = SH.record_pipeline_health({'A': {'count': 0, 'restored': 100, 'effective_count': 100, 'error':'dead'},
+                                       'B': {'count':0, 'not_modified':True}},
+                                      {'translate':{'ok':True},'analyse':{'ok':True}}, ['A','B','C'], now=NOW)
+    assert result['successful_sources'] == 1 and result['success_ratio'] < .5
+    assert not result['ok'] and result['pending']
+    timestamp = result['last_successful_fetch_at']
+    result = SH.record_pipeline_health({}, {'translate':{'ok':True},'analyse':{'ok':True}}, ['A','B','C'], now=NOW+timedelta(minutes=20))
+    assert result['last_successful_fetch_at'] == timestamp
+
+
+def test_ai_alert_on_three_consecutive_failures_and_recovery(monkeypatch, tmp_path):
+    import asyncio
+    monkeypatch.setattr(SH, 'PIPELINE_STATE_PATH', tmp_path/'pipeline.json')
+    monkeypatch.setattr(SH, 'NTFY_TOKEN', '')
+    for count in range(1, 4):
+        result = SH.record_pipeline_health({'A':{'count':1}}, {'translate':{'ok':False},'analyse':{'ok':False}}, ['A'], now=NOW)
+        assert result['consecutive_failures']['analyse'] == count
+        assert bool(result['pending']) == (count >= 3)
+    with pytest.raises(RuntimeError, match='pending'):
+        asyncio.run(SH.notify_pipeline_health(result))
+    assert SH.PIPELINE_STATE_PATH.read_text(encoding='utf-8').find('consecutive') >= 0
+    result = SH.record_pipeline_health({'A':{'count':1}}, {'translate':{'ok':True},'analyse':{'ok':True}}, ['A'], now=NOW)
+    assert result['ok'] and result['consecutive_failures']['analyse'] == 0
+
+
+def test_pipeline_alert_only_acknowledged_delivery_consumes_reminder(monkeypatch, tmp_path):
+    import asyncio
+    monkeypatch.setattr(SH, 'PIPELINE_STATE_PATH', tmp_path/'pipeline.json')
+    monkeypatch.setattr(SH, 'NTFY_TOKEN', 'fake')
+    async def send(*a, **k): return 200
+    monkeypatch.setattr(SH, '_send_ntfy', send)
+    row = SH.record_pipeline_health({}, {}, ['A'])
+    asyncio.run(SH.notify_pipeline_health(row))
+    repeated = SH.record_pipeline_health({}, {}, ['A'])
+    assert not repeated['ok'] and not repeated['pending']
+
+
+def test_recovered_then_fails_again_crosses_a_new_alert_threshold(monkeypatch, tmp_path):
+    import asyncio
+    monkeypatch.setattr(SH, 'PIPELINE_STATE_PATH', tmp_path/'pipeline.json')
+    monkeypatch.setattr(SH, 'NTFY_TOKEN', 'fixture')
+    async def send(*a, **k): return 200
+    monkeypatch.setattr(SH, '_send_ntfy', send)
+    failed = {'translate':{'ok':False}, 'analyse':{'ok':False}}
+    good = {'translate':{'ok':True}, 'analyse':{'ok':True}}
+    stats = {'A':{'count':1}}
+    for _ in range(3): row = SH.record_pipeline_health(stats, failed, ['A'])
+    asyncio.run(SH.notify_pipeline_health(row))
+    SH.record_pipeline_health(stats, good, ['A'])
+    for _ in range(3): row = SH.record_pipeline_health(stats, failed, ['A'])
+    assert row['pending']
+
+
+def test_successful_fetch_time_is_not_advanced_by_later_analysis(monkeypatch, tmp_path):
+    monkeypatch.setattr(SH, 'PIPELINE_STATE_PATH', tmp_path/'pipeline.json')
+    fetched = NOW-timedelta(minutes=10)
+    row = SH.record_pipeline_health({'A':{'count':1}},
+        {'fetch':{'ok':True,'observed_at':fetched.isoformat()},'translate':{'ok':True},'analyse':{'ok':True}}, ['A'], now=NOW)
+    assert row['last_successful_fetch_at'] == fetched.isoformat()

@@ -7,7 +7,7 @@ import re
 import pytest
 
 import build
-from src import analyse, minimax_client
+from src import analyse, openai_client
 from src.analysis_input import input_hash
 from src.analysis_statistics import collect_analysis_statistics
 from tools.validate_publication import validate_site
@@ -178,18 +178,19 @@ def test_statistics_explain_invalid_slots_without_storing_raw_output():
     assert 'SECRET' not in json.dumps(report) and 'PRIVATE' not in json.dumps(report)
 
 
-def test_provider_metadata_is_bounded_and_allowlisted():
+def test_provider_metadata_is_bounded_and_allowlisted(monkeypatch):
+    monkeypatch.setattr(openai_client, "OPENAI_API_KEY", "fake")
     class Response:
         status = 200
         async def __aenter__(self): return self
         async def __aexit__(self, *args): pass
         async def json(self, **kwargs):
-            return {'stop_reason': 'PRIVATE secret', 'usage': {'input_tokens': 12, 'output_tokens': True,
-                'untrusted': 'PRIVATE', 'cache_read_input_tokens': 999}, 'content': [{'type': 'text', 'text': 'data'}]}
+            return {'choices': [{'finish_reason': 'PRIVATE secret', 'message': {'content': 'data'}}], 'usage': {'prompt_tokens': 12, 'completion_tokens': True,
+                'untrusted': 'PRIVATE', 'cache_read_input_tokens': 999}}
     class Session:
         def post(self, *args, **kwargs): return Response()
     metadata = {}
-    assert asyncio.run(minimax_client.post_messages(Session(), system='prompt', user_text='body', max_tokens=1200,
+    assert asyncio.run(openai_client.post_messages(Session(), system='prompt', user_text='body', max_tokens=1200,
         timeout=30, metadata=metadata)) == ('data', {}, 200)
     assert metadata == {'http_status': 200, 'stop_reason': 'other', 'input_tokens': 12, 'text_blocks': 1}
 
@@ -284,7 +285,7 @@ def test_main_translates_hashed_body_then_analyzes_and_publishes_it(monkeypatch,
     from test_build import _isolate_core
     from src import translate_content as tc
     _isolate_core(monkeypatch, tmp_path)
-    monkeypatch.setattr(tc, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(tc, 'OPENAI_API_KEY', 'offline-mock')
     monkeypatch.setattr(tc, 'CACHE_PATH', tmp_path / 'translations.json')
     source = 'The station closes early tonight. Passengers must take a bus.'
     translated = '車站今晚提早關門，旅客需要改乘巴士。'

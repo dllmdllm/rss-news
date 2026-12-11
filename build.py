@@ -44,6 +44,7 @@ from bs4 import BeautifulSoup
 
 from src.fetch   import ARTICLE_MAX_AGE_HOURS, fetch_all, retranslate_english_titles
 from src.scrape  import content_quality, scrape_all
+from src import analyse as analysis_provider
 from src.analyse import (
     _ensure_analysis_defaults,
     _normalise_entities,
@@ -65,7 +66,8 @@ from src.panel_digest import generate_panel_digests
 from src.embed import compute_embeddings
 from src.breaking_alert import send_breaking_alerts
 from src.keyword_alert import send_keyword_alerts, sync_watch_keywords_from_vault
-from src.source_health import check_source_health
+from src.source_health import check_source_health, record_pipeline_health, notify_pipeline_health
+from src.feeds import RSS_FEEDS
 from src.media_fields import repair_thumbnail, repair_inline_images
 from src.media_qa import inventory as media_inventory, run_media_qa, notify_media_qa
 from src.trends_watch import sync_trending_keywords
@@ -811,12 +813,24 @@ def _prepare_article_media(article):
     repair_thumbnail(article)
 
 
+class _CorruptArticleCache(ValueError):
+    pass
+
+
+def _quarantine_cache(article, error):
+    row = _build_status.setdefault("cache_warnings", {"ok": False, "quarantined": []})
+    item = {"id": article["id"], "reason": str(error)}
+    if item not in row["quarantined"]:
+        row["quarantined"].append(item)
+    print(f"[build] WARNING: quarantined cache {article['id']}: {error}")
+
+
 def _finalize_article_body(a):
     """Use the same idempotent reader body before AI and before serialization."""
     original = a.get('content')
     expected = a.get('content_hash')
     if original and expected and hashlib.sha256(original.encode('utf-8')).hexdigest() != expected:
-        raise ValueError('body hash mismatch before preparation: ' + a['id'])
+        raise _CorruptArticleCache('body hash mismatch before preparation: ' + a['id'])
     evidence, keys = a.get('summary_evidence'), a.get('key_sentences')
     _prepare_article_media(a)
     flags = a.setdefault('_content_write_flags', {})
@@ -831,7 +845,7 @@ def _finalize_article_body(a):
         content = old_record.get('content') if old_record else None
         if content and any(digest and digest != hashlib.sha256(content.encode('utf-8')).hexdigest()
                            for digest in (expected, old_record.get('content_hash'))):
-            raise ValueError('retained body hash mismatch before preparation: ' + a['id'])
+            raise _CorruptArticleCache('retained body hash mismatch before preparation: ' + a['id'])
         if not content:
             content = _minimal_content(a)
             flags['minimal'] = True
@@ -879,8 +893,13 @@ def _finalize_article_body(a):
 def _write_content_sidecars(articles: list) -> dict[str, int]:
     _retain_verified_content(articles, _load_old_articles())
     written = unchanged = reused = minimal = deduped = 0
-    for a in articles:
-        flags = _finalize_article_body(a)
+    for a in articles[:]:
+        try:
+            flags = _finalize_article_body(a)
+        except _CorruptArticleCache as exc:
+            _quarantine_cache(a, exc)
+            articles.remove(a)
+            continue
         reused += 'reused' in flags
         minimal += 'minimal' in flags
         deduped += 'deduped' in flags
@@ -889,7 +908,9 @@ def _write_content_sidecars(articles: list) -> dict[str, int]:
         fallback = (a.get('content_quality') or {}).get('fallback') or 'unknown'
         if (a.get('summary_format') in (1, 2) and
                 analysis_input_hash(a, version=a.get('analysis_version')) != a.get('analysis_input_hash')):
-            raise ValueError('analysis input changed before publication: ' + a['id'])
+            _quarantine_cache(a, 'analysis input changed before publication: ' + a['id'])
+            articles.remove(a)
+            continue
         cpath = CONTENT_DIR / f"{a['id']}.json"
         quality = a.get("content_quality") or {}
         if not quality and old_record:
@@ -1201,7 +1222,11 @@ async def main():
         _ensure_analysis_defaults(articles)
         articles = annotate_ai_features(cluster_articles(detect_duplicates(articles)))
         articles.sort(key=lambda x: x.get("date", ""), reverse=True)
+        if "pipeline_health" not in build_status:
+            build_status["pipeline_health"] = record_pipeline_health(
+                source_stats, build_status, [feed["name"] for feed in RSS_FEEDS])
         save_json(articles, source_stats)
+        _write_build_status(build_status)
         _core_saved = True
 
 
@@ -1228,7 +1253,8 @@ async def main():
         _tlog("fetch start")
         try:
             articles, source_stats = await core_step(fetch_all, 150)
-            mark_step("fetch", seconds=time.monotonic() - t)
+            mark_step("fetch", seconds=time.monotonic() - t,
+                      observed_at=datetime.now(timezone.utc).isoformat())
         except (asyncio.TimeoutError, TimeoutError):
             _tlog("fetch timed out — falling back to old articles")
             articles, source_stats = [], {}
@@ -1264,8 +1290,13 @@ async def main():
 
         _retain_verified_content(articles, old_articles)
 
-        for article in articles:
-            _finalize_article_body(article)
+        for article in articles[:]:
+            try:
+                _finalize_article_body(article)
+            except _CorruptArticleCache as exc:
+                _quarantine_cache(article, exc)
+                articles.remove(article)
+                continue
             if (article.get('content_quality') or {}).get('fallback') == 'minimal':
                 article['_paid_enrichment_deferred'] = True
         # Pure boundaries before any paid enrichment. Existing strict snapshot
@@ -1310,7 +1341,12 @@ async def main():
         with collect_analysis_statistics() as stats:
             try:
                 articles = await core_step(lambda: analyse_all(articles), 280)
-                mark_step("analyse", seconds=time.monotonic() - t, statistics=stats.snapshot())
+                snapshot = stats.snapshot()
+                incomplete = not analysis_provider.OPENAI_API_KEY or bool(snapshot.get('requests', {}).get('attempted') and
+                                  not snapshot.get('results', {}).get('applied'))
+                mark_step("analyse", ok=not incomplete,
+                          error='AI unavailable or no analysis results applied' if incomplete else '',
+                          seconds=time.monotonic() - t, statistics=snapshot)
             except (asyncio.TimeoutError, TimeoutError):
                 _tlog("analyse timed out — using partial")
                 _ensure_analysis_defaults(articles)
@@ -1328,6 +1364,13 @@ async def main():
         if articles is not None and not _core_saved:
             save_core()
         raise
+
+    try:
+        await notify_pipeline_health(build_status["pipeline_health"])
+    except Exception:
+        build_status["pipeline_health"]["delivery_failed"] = True
+        _tlog("ERROR: pipeline health notification failed; pending retained")
+    _write_build_status(build_status)
 
     t = time.monotonic()
     _tlog("panel_digest start")

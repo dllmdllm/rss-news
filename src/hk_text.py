@@ -9,14 +9,14 @@ zhconv 個 `zh-hk`（同 `zh-hant`）表一律將「咸」轉做「鹹」——�
     英格咸（Ingraham）  → 英格鹹
     咸豐               → 鹹豐
 
-2026-07-30 加 HuffPost 娛樂之後西方藝人名會多，實測 MiniMax M3 譯
+2026-07-30 加 HuffPost 娛樂之後西方藝人名會多，實測舊模型譯
 "David Beckham" 出正確嘅「碧咸」，跟住就俾 zhconv 整成「碧鹹」。
 
 所以分兩個入口，按 caller 知唔知個輸入係咩語言嚟揀，唔靠估：
 
 - `from_simplified()` — 真．簡體來源（`SIMPLIFIED_SOURCES`，即 cnBeta）。
   照用 zhconv 全套，「咸鱼」照樣變「鹹魚」。
-- `to_hk()` — 已經係繁體、淨係想掃走零星簡體漏網（MiniMax 譯文——實測會出
+- `to_hk()` — 已經係繁體、淨係想掃走零星簡體漏網（AI 譯文——實測會出
   「湯告鲁斯」；AI 抽出嚟嘅實體名；Google Trends 熱字）。保護「咸」。
 
 ⚠️ 代價：如果一個真．簡體來源錯用咗 `to_hk()`，佢個「咸鱼」會停喺

@@ -37,7 +37,8 @@ if cmd=='rev-parse':
     state=Path(os.environ['HEAD_STATE'])
     print((state.read_text(encoding='utf-8') if state.exists() else 'a'*40) if args[-1]=='HEAD' else os.environ['SELECTED'])
 if cmd=='diff':
-    count=sum('diff' in json.loads(line)[1] for line in Path(os.environ['CALLS']).read_text(encoding='utf-8').splitlines())
+    if '--cached' not in args:sys.exit(0 if fail!='diff' else 128)
+    count=sum('--cached' in json.loads(line)[1] for line in Path(os.environ['CALLS']).read_text(encoding='utf-8').splitlines())
     sys.exit(128 if fail=='diff' else 0 if fail=='no-change' or (fail=='resync-no-change' and count>1) else 1)
 if cmd=='reset' and fail=='reset':sys.exit(128)
 if cmd=='reset':Path(os.environ['HEAD_STATE']).write_text('d'*40,encoding='utf-8')

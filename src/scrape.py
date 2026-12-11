@@ -1134,7 +1134,7 @@ def _add_featured_image(content: str, thumbnail: str) -> str:
 
 
 # 只喺 SIMPLIFIED_SOURCES（cnBeta）用，所以要全套轉換——「咸魚」呢類真．簡體
-# 內文照樣要變「鹹魚」。已經係繁體嘅文字（MiniMax 譯文、AI 實體名）行
+# 內文照樣要變「鹹魚」。已經係繁體嘅文字（AI 譯文、AI 實體名）行
 # hk_text.to_hk()，見嗰邊個 docstring。
 def _to_hk_traditional(content: str) -> str:
     return from_simplified(content)

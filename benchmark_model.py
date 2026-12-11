@@ -1,9 +1,9 @@
-"""Quick benchmark: MiniMax-M2.7 vs MiniMax-M3.
+"""Quick benchmark: OpenAI chat models.
 
 Usage:
     python benchmark_model.py
 
-Requires MINIMAX_API_KEY in .env or environment.
+Requires OPENAI_API_KEY in .env or environment.
 """
 import asyncio
 import os
@@ -14,9 +14,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-API_KEY = os.getenv("MINIMAX_API_KEY", "")
-URL     = "https://api.minimax.io/anthropic/v1/messages"
-MODELS  = ["MiniMax-M2.7", "MiniMax-M3"]
+API_KEY = os.getenv("OPENAI_API_KEY", "")
+URL     = "https://api.openai.com/v1/chat/completions"
+MODELS  = [os.getenv("OPENAI_MODEL", "") or "gpt-4o-mini"]
 RUNS    = 3  # runs per model
 
 SYSTEM = (
@@ -49,24 +49,24 @@ async def call_model(session: aiohttp.ClientSession, model: str) -> tuple[float,
     async with session.post(
         URL,
         headers={
-            "x-api-key":         API_KEY,
-            "anthropic-version": "2023-06-01",
+            "Authorization": "Bearer " + API_KEY,
             "Content-Type":      "application/json",
         },
         json={
             "model":      model,
             "max_tokens": 1024,
-            "system":     SYSTEM,
-            "messages":   [{"role": "user", "content": SAMPLE_ARTICLE}],
+            "messages": [{"role": "system", "content": SYSTEM},
+                         {"role": "user", "content": SAMPLE_ARTICLE}],
         },
-        timeout=aiohttp.ClientTimeout(total=60),
+        timeout=aiohttp.ClientTimeout(total=60, connect=20),
     ) as resp:
         data = await resp.json(content_type=None)
 
     elapsed = time.perf_counter() - start
-    blocks  = data.get("content") or []
-    text    = next((b.get("text", "") for b in blocks if b.get("type") == "text"), "")
-    tokens  = data.get("usage", {}).get("output_tokens", 0)
+    if resp.status >= 400:
+        raise RuntimeError(f"OpenAI benchmark HTTP {resp.status}")
+    text = data["choices"][0]["message"].get("content") or ""
+    tokens = data.get("usage", {}).get("completion_tokens", 0)
     return elapsed, tokens, text[:80]
 
 
@@ -97,10 +97,10 @@ async def benchmark_model(model: str):
 
 async def main():
     if not API_KEY:
-        print("ERROR: MINIMAX_API_KEY not set")
+        print("ERROR: OPENAI_API_KEY not set")
         return
 
-    print("MiniMax M2.7 vs M3 — latency benchmark")
+    print("OpenAI — latency benchmark")
     print(f"Prompt: 1 article, same system prompt as rss-news")
 
     results = {}
@@ -118,14 +118,6 @@ async def main():
             tps     = avg_tok / avg_t if avg_t > 0 else 0
             print(f"  {model:<18} {avg_t:.2f}s avg  {tps:.1f} tok/s")
 
-    m27 = results.get("MiniMax-M2.7", {}).get("times", [])
-    m3  = results.get("MiniMax-M3",   {}).get("times", [])
-    if m27 and m3:
-        diff = (sum(m27)/len(m27)) - (sum(m3)/len(m3))
-        if diff > 0:
-            print(f"\n  M3 faster by {diff:.2f}s on average")
-        else:
-            print(f"\n  M2.7 faster by {-diff:.2f}s on average")
 
 
 if __name__ == "__main__":

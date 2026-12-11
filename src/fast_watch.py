@@ -214,11 +214,10 @@ def is_quiet_hours(now: datetime) -> bool:
 
 
 async def main() -> None:
+    if not NTFY_TOKEN:
+        raise RuntimeError("NTFY_TOKEN missing")
     if is_quiet_hours(_utc_now()):
         print("[fast-watch] skipped — quiet hours 00:00–07:00 HKT")
-        return
-    if not NTFY_TOKEN:
-        print("[fast-watch] skipped — no NTFY_TOKEN")
         return
     if not WATCH_KEYWORDS and not TRENDING_KEYWORDS:
         print("[fast-watch] skipped — WATCH_KEYWORDS and TRENDING_KEYWORDS both empty")
@@ -239,9 +238,10 @@ async def main() -> None:
     alerted_ids: set[str] = set()
     alerted_keywords: set[str] = set()
     sent = 0
+    delivery_failed = False
 
     async def _run():
-        nonlocal articles, matched, sent
+        nonlocal articles, matched, sent, delivery_failed
         async with aiohttp.ClientSession(headers=HTTP_HEADERS, connector=public_connector()) as session:
             articles = await _fetch_watched(session, cutoff)
             fresh = [a for a in articles
@@ -284,13 +284,16 @@ async def main() -> None:
                         cooldown[keyword] = now.isoformat()
                         print(f"[fast-watch] Alerted ({keyword}): {article.get('title', '')[:50]}")
                     else:
+                        delivery_failed = True
                         print(f"[fast-watch] ntfy returned {status}")
                 except Exception as exc:
-                    print(f"[fast-watch] Send failed: {exc!r}")
+                    delivery_failed = True
+                    print("[fast-watch] Send failed")
 
     try:
         await asyncio.wait_for(_run(), timeout=MAIN_TIMEOUT)
     except (asyncio.TimeoutError, TimeoutError):
+        delivery_failed = True
         print(f"[fast-watch] timed out after {MAIN_TIMEOUT}s — saving partial progress")
 
     # 唔好將 send 失敗／未過 MAX_ALERTS_PER_RUN cap／仲喺 cooldown 嘅
@@ -314,6 +317,9 @@ async def main() -> None:
         cooldown[kw] = now_iso
     _save_state({"seen": seen, "cooldown": cooldown})
     print(f"[fast-watch] fetched {len(articles)}, {len(matched)} matched, {sent} alerted, {len(seen)} tracked")
+
+    if delivery_failed:
+        raise RuntimeError("fast-watch delivery failed; pending articles retained")
 
 
 if __name__ == "__main__":

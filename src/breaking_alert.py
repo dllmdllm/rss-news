@@ -6,6 +6,7 @@ re-alert for the same cluster.
 """
 import asyncio
 import html
+import hashlib
 import json
 import os
 import re
@@ -23,20 +24,26 @@ WORKER_URL         = os.getenv("WORKER_URL", "")
 NOTIFY_SECRET      = os.getenv("NOTIFY_SECRET", "")
 SITE_BASE          = "https://dllmdllm.github.io/rss-news"
 
-STATE_PATH            = Path(__file__).parent.parent / "docs" / "data" / "breaking_alerts.json"
+SEED_PATH = Path(__file__).parent.parent / "docs" / "data" / "breaking_alerts.json"
+STATE_PATH = Path(os.getenv("RSS_NEWS_BREAKING_STATE", str(Path.home() / "rss-news-state" / "breaking_alerts.json"))).expanduser()
 BREAKING_WINDOW_HOURS = 2
 BREAKING_MIN_SOURCES  = 3
 STATE_TTL_HOURS       = 48   # prune alerted entries older than this
 
 
 def _load_state() -> dict:
-    if STATE_PATH.exists():
+    path = STATE_PATH if STATE_PATH.exists() else SEED_PATH
+    if path.exists():
         try:
-            return json.loads(STATE_PATH.read_text(encoding="utf-8"))
+            state = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(state, dict) or not isinstance(state.get("alerted"), dict):
+                raise ValueError("invalid breaking state")
+            return state
         except Exception as exc:
             # Silent failure here re-alerts every already-notified cluster on
             # next build — log so corrupt state is at least visible.
-            print(f"[breaking] state load failed: {exc!r}")
+            print("[breaking] ERROR: state unreadable; refusing to reset dedup")
+            raise RuntimeError("breaking state unreadable") from None
     return {"alerted": {}}
 
 
@@ -83,29 +90,28 @@ def detect_breaking_clusters(articles: list) -> list[dict]:
                       if len({source_outlet(m['source']) for m in rows if m.get('source')}) >= BREAKING_MIN_SOURCES]
         if not candidates:
             continue
-        recent = max(candidates, key=lambda rows: max(m.get('score') or 0 for m in rows))
-        sources = {source_outlet(m["source"]) for m in recent if m.get("source")}
-        if len(sources) >= BREAKING_MIN_SOURCES:
-            # 揀「best」一定要喺 recent（真正觸發 breaking 嘅新鮮 member）
-            # 入面揀，唔可以係 members（cluster 全部歷史，可達
-            # ARTICLE_MAX_AGE_HOURS ~30h）——否則個 headline/連結有機會
-            # 嚟自一篇舊文，同真正令個 cluster 變 breaking 嘅新報導對唔上
-            # （2026-07-21 audit finding）。
-            best = max(recent, key=lambda m: (m.get("score") or 0, m.get("date") or ""))
-            breaking.append({
-                "cid":        cid,
-                "headline":   best.get("title", ""),
-                "sources":    sorted(sources),
-                "score":      best.get("score") or 0,
-                "date":       best.get("date") or "",
-                "article_id": best.get("id", ""),
-                "url":        best.get("url") or "",
-                "thumbnail":  best.get("thumbnail") or "",
-                # breaking alert 跑喺 analyse 之後，best 已有 AI 摘要——
-                # 帶埋落通知度俾 _format_alert_text 出 bullet points。
-                "summary":    best.get("summary") or "",
-            })
-
+        for recent in candidates:
+            sources = {source_outlet(m["source"]) for m in recent if m.get("source")}
+            if len(sources) >= BREAKING_MIN_SOURCES:
+                # 揀「best」一定要喺 recent（真正觸發 breaking 嘅新鮮 member）
+                # 入面揀，唔可以係 members（cluster 全部歷史，可達
+                # ARTICLE_MAX_AGE_HOURS ~30h）——否則個 headline/連結有機會
+                # 嚟自一篇舊文，同真正令個 cluster 變 breaking 嘅新報導對唔上
+                # （2026-07-21 audit finding）。
+                best = max(recent, key=lambda m: (m.get("score") or 0, m.get("date") or ""))
+                breaking.append({
+                    "cid":        cid,
+                    "headline":   best.get("title", ""),
+                    "sources":    sorted(sources),
+                    "score":      best.get("score") or 0,
+                    "date":       best.get("date") or "",
+                    "article_id": best.get("id", ""),
+                    "url":        best.get("url") or "",
+                    "thumbnail":  best.get("thumbnail") or "",
+                    # breaking alert 跑喺 analyse 之後，best 已有 AI 摘要——
+                    # 帶埋落通知度俾 _format_alert_text 出 bullet points。
+                    "summary":    best.get("summary") or "",
+                })
     return breaking
 
 
@@ -163,18 +169,29 @@ async def _send_ntfy(session: aiohttp.ClientSession, text: str, photo_url: str =
     url_match = _URL_RE.search(message)
     if url_match:
         payload["click"] = url_match.group(0)
-    async with session.post(
-        NTFY_URL,
-        headers={"Authorization": f"Bearer {NTFY_TOKEN}",
-                 "Content-Type": "application/json"},
-        json=payload,
-        timeout=aiohttp.ClientTimeout(total=20),
-    ) as resp:
-        if 200 <= resp.status < 300:
-            acknowledgement = await resp.json(content_type=None)
-            if not acknowledgement.get("id"):
-                raise RuntimeError("ntfy did not acknowledge delivery")
-        return resp.status
+    if not NTFY_TOKEN:
+        raise RuntimeError("NTFY_TOKEN missing; notification not delivered")
+    for attempt in range(3):
+        try:
+            async with session.post(
+                NTFY_URL,
+                headers={"Authorization": f"Bearer {NTFY_TOKEN}",
+                         "Content-Type": "application/json"},
+                json=payload,
+                timeout=aiohttp.ClientTimeout(total=5, ceil_threshold=10),
+            ) as resp:
+                status = resp.status
+                if 200 <= status < 300:
+                    acknowledgement = await resp.json(content_type=None)
+                    if not acknowledgement.get("id"):
+                        raise RuntimeError("ntfy did not acknowledge delivery")
+                    return status
+                if status not in {408, 429, 500, 502, 503, 504} or attempt == 2:
+                    return status
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            if attempt == 2:
+                raise RuntimeError("ntfy transport failed after 3 attempts") from None
+        await asyncio.sleep(5)
 
 
 def _format_alert_text(b: dict) -> str:
@@ -197,13 +214,18 @@ def _format_alert_text(b: dict) -> str:
     return "\n".join(lines)
 
 
+def _alert_key(alert: dict) -> str:
+    identity = event_identity(alert.get("headline") or "") or alert.get("url") or alert.get("article_id")
+    return str(alert["cid"]) + ":" + hashlib.sha256(str(identity).encode("utf-8")).hexdigest()[:24]
+
+
 async def send_breaking_alerts(articles: list) -> None:
     """Alert ntfy for newly-detected breaking clusters."""
     state = _load_state()
 
     if not NTFY_TOKEN:
-        _save_state(state)   # ensure the file always exists
-        return
+        print("[breaking] ERROR: NTFY_TOKEN missing")
+        raise RuntimeError("NTFY_TOKEN missing; breaking delivery unavailable")
 
     breaking = detect_breaking_clusters(articles)
     if not breaking:
@@ -211,7 +233,14 @@ async def send_breaking_alerts(articles: list) -> None:
         return
 
     alerted  = state.get("alerted") or {}
-    new_ones = [b for b in breaking if b["cid"] not in alerted]
+    # Migrate old cid-only entries only for events no newer than that record.
+    # New developments have independent keys; old cid must not swallow them.
+    for alert in breaking:
+        previous = alerted.get(alert['cid'])
+        if previous and alert.get('date', '') <= previous:
+            alerted.setdefault(_alert_key(alert), previous)
+    new_ones = [b for b in breaking if _alert_key(b) not in alerted]
+    failed = False
 
     if new_ones:
         async with aiohttp.ClientSession() as session:
@@ -221,13 +250,17 @@ async def send_breaking_alerts(articles: list) -> None:
                     status = await _send_ntfy(session, text, photo_url=b.get("thumbnail", ""),
                                                priority=5)
                     if 200 <= status < 300:
-                        alerted[b["cid"]] = b["date"]
+                        alerted[_alert_key(b)] = datetime.now(timezone.utc).isoformat()
+                        state["alerted"] = alerted
+                        _save_state(state)  # persist each ACK before any later cancellation
                         print(f"[breaking] Alerted: {b['headline'][:50]}")
                         await _send_worker_push(session, b["headline"], b["article_id"])
                     else:
+                        failed = True
                         print(f"[breaking] ntfy returned {status}")
                 except Exception as exc:
-                    print(f"[breaking] Send failed: {exc!r}")
+                    failed = True
+                    print("[breaking] Send failed")
 
     # Always prune so state doesn't grow unboundedly, even when no new alerts.
     cutoff_str = (datetime.now(timezone.utc) - timedelta(hours=STATE_TTL_HOURS)).isoformat()
@@ -235,3 +268,6 @@ async def send_breaking_alerts(articles: list) -> None:
     state["alerted"] = alerted
     _save_state(state)
     print(f"[breaking] {len(new_ones)} new alerts sent, {len(alerted)} tracked")
+
+    if failed:
+        raise RuntimeError("breaking notification delivery failed")

@@ -1,4 +1,11 @@
 import asyncio
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def fake_notification_token(monkeypatch):
+    monkeypatch.setattr(breaking_alert, "NTFY_TOKEN", "test-token")
+
 
 import src.breaking_alert as breaking_alert
 from src.breaking_alert import _send_ntfy, detect_breaking_clusters
@@ -156,3 +163,74 @@ def test_ntfy_http_success_requires_message_acknowledgement():
     import pytest
     with pytest.raises(RuntimeError, match='acknowledge'):
         asyncio.run(_send_ntfy(Session(), 'message'))
+
+
+def test_missing_token_fails_without_network(monkeypatch):
+    monkeypatch.setattr(breaking_alert, 'NTFY_TOKEN', '')
+    with pytest.raises(RuntimeError, match='NTFY_TOKEN'):
+        asyncio.run(breaking_alert.send_breaking_alerts([]))
+    session = _FakeSession([200])
+    with pytest.raises(RuntimeError, match='NTFY_TOKEN'):
+        asyncio.run(_send_ntfy(session, 'message'))
+    assert not session.calls
+
+
+@pytest.mark.parametrize('statuses,expected,calls', [([401],401,1),([403],403,1),([500,503,200],200,3),([503,503,503],503,3)])
+def test_retry_is_bounded_and_auth_is_not_retried(monkeypatch, statuses, expected, calls):
+    async def no_sleep(*args): pass
+    monkeypatch.setattr(breaking_alert.asyncio, 'sleep', no_sleep)
+    session = _FakeSession(statuses)
+    assert asyncio.run(_send_ntfy(session, 'message')) == expected
+    assert len(session.calls) == calls
+
+
+def _breaking_articles(title):
+    from datetime import datetime, timezone
+    return [dict(id=title+source, cluster_id='weather', source=source,
+                 title=title, date=datetime.now(timezone.utc).isoformat(), score=5,
+                 url='https://example.com/'+source) for source in ('A','B','C')]
+
+
+def test_same_topic_new_event_alerts_and_local_state_survives_failed_publication(tmp_path, monkeypatch):
+    import json
+    local, seed = tmp_path/'local.json', tmp_path/'seed.json'
+    seed.write_text('{"alerted":{}}', encoding='utf-8')
+    monkeypatch.setattr(breaking_alert, 'STATE_PATH', local)
+    monkeypatch.setattr(breaking_alert, 'SEED_PATH', seed)
+    calls = []
+    async def send(*args, **kwargs): calls.append(1); return 200
+    monkeypatch.setattr(breaking_alert, '_send_ntfy', send)
+    rows = _breaking_articles('三號風球生效')
+    asyncio.run(breaking_alert.send_breaking_alerts(rows))
+    # Seed/repo unchanged: simulate push failing then workspace being recreated.
+    assert json.loads(seed.read_text(encoding='utf-8')) == {'alerted': {}}
+    asyncio.run(breaking_alert.send_breaking_alerts(rows))
+    assert len(calls) == 1
+    rows += _breaking_articles('八號風球生效')
+    assert len(detect_breaking_clusters(rows)) == 2
+    asyncio.run(breaking_alert.send_breaking_alerts(rows))
+    assert len(calls) == 2
+    assert len(json.loads(local.read_text(encoding='utf-8'))['alerted']) == 2
+
+
+def test_ack_is_persisted_before_later_cancellation(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(breaking_alert, 'STATE_PATH', tmp_path/'state.json')
+    monkeypatch.setattr(breaking_alert, 'SEED_PATH', tmp_path/'absent.json')
+    calls = []
+    async def send(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2: raise asyncio.CancelledError()
+        return 200
+    monkeypatch.setattr(breaking_alert, '_send_ntfy', send)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(breaking_alert.send_breaking_alerts(_breaking_articles('事件一')+_breaking_articles('事件二')))
+    assert len(json.loads(breaking_alert.STATE_PATH.read_text(encoding='utf-8'))['alerted']) == 1
+
+
+def test_corrupt_local_dedup_does_not_reset_or_send(tmp_path, monkeypatch):
+    path = tmp_path/'state.json'; path.write_text('broken', encoding='utf-8')
+    monkeypatch.setattr(breaking_alert, 'STATE_PATH', path)
+    with pytest.raises(RuntimeError, match='state unreadable'):
+        asyncio.run(breaking_alert.send_breaking_alerts(_breaking_articles('事件一')))
+    assert path.read_text(encoding='utf-8') == 'broken'

@@ -31,7 +31,7 @@ from bs4 import BeautifulSoup, NavigableString
 from src.feeds import ENGLISH_SOURCES
 from src.article_evidence import bind_current_body_hash
 from src.enrichment_budget import legacy_source_limit
-from src.minimax_client import MINIMAX_API_KEY, post_messages, should_retry
+from src.openai_client import OPENAI_API_KEY, post_messages, should_retry
 
 CACHE_PATH = Path(__file__).parent.parent / "docs" / "data" / "translated_content.json"
 
@@ -51,6 +51,7 @@ MAX_TRANSLATION_OUTPUT_TOKENS = MAX_TRANSLATION_CHARS * 3
 # above any realistic news paragraph so this only ever excludes pathological
 # content (e.g. a full transcript dumped in one <p>).
 _MAX_PARAGRAPH_CHARS = 3000
+_LOG_SAMPLE_CHARS = 300
 
 _TEXT_TAGS = ("p", "h2", "h3", "h4", "li", "blockquote")
 
@@ -184,23 +185,53 @@ def _admission_reason(article: dict, texts: list[str]) -> str | None:
     return None
 
 
-def _parse_translated_array(raw: str, expected: int) -> list[str] | None:
+def _response_format(expected: int) -> dict:
+    """Strict output contract for one request.
+
+    Strict mode requires an object root, hence the "items" wrapper. It is added
+    per request rather than in SYSTEM_PROMPT, whose hash is TRANSLATE_VERSION:
+    editing the prompt would re-bill every cached translation.
+    """
+    return {"type": "json_schema", "json_schema": {
+        "name": "translated_fragments", "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {"items": {"type": "array", "items": {"type": "string"},
+                                     "minItems": expected, "maxItems": expected}},
+            "required": ["items"],
+            "additionalProperties": False,
+        }}}
+
+
+def _extract_array(raw: str) -> list | None:
+    """Find the translation list in a response, before validating it."""
     text = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw.strip())
-    m = re.search(r"\[.*\]", text, re.DOTALL)
-    if not m:
-        return None
     try:
-        data = json.loads(m.group(0))
-    except Exception:
+        data = json.loads(text)
+    except ValueError:
+        m = re.search(r"\[.*\]", text, re.DOTALL)
+        if not m:
+            return None
+        try:
+            data = json.loads(m.group(0))
+        except ValueError:
+            return None
+    if isinstance(data, dict):
+        # Ambiguous with zero or several lists: never guess which one.
+        lists = [value for value in data.values() if isinstance(value, list)]
+        if len(lists) != 1 or not all(isinstance(item, str) for item in lists[0]):
+            return None
+        data = lists[0]
+    return data if isinstance(data, list) else None
+
+
+def _parse_translated_array(raw: str, expected: int) -> list[str] | None:
+    data = _extract_array(raw)
+    if data is None or len(data) != expected or any(not isinstance(item, str) for item in data):
         return None
-    if (not isinstance(data, list) or len(data) != expected or
-            any(not isinstance(item, str) or not item.strip() for item in data)):
-        return None
-    values = list(data)
-    numbered = [re.match(r'^\[(\d+)\]\s+', value) for value in values]
-    if len(values) >= 3 and all(numbered) and [int(m[1]) for m in numbered] == list(range(len(values))):
-        values = [value[m.end():] for value, m in zip(values, numbered)]
-    return values
+    # Strip echoed input numbering item by item, then validate what remains.
+    values = [re.sub(r"^\[\d+\](?:\s+|$)", "", item) for item in data]
+    return values if all(value.strip() for value in values) else None
 
 
 async def _translate_article(
@@ -232,6 +263,7 @@ async def _translate_article(
     async with sem:
         for attempt in range(TRANSLATE_MAX_ATTEMPTS):
             backoff = TRANSLATE_BACKOFF_BUDGET / TRANSLATE_MAX_ATTEMPTS * (attempt + 1)
+            metadata: dict = {}
             try:
                 raw, err, status = await post_messages(
                     session,
@@ -241,6 +273,8 @@ async def _translate_article(
                                    max(1500, sum(len(t) for t in texts) * 3)),
                     timeout=45,
                     thinking={"type": "disabled"},
+                    metadata=metadata,
+                    response_format=_response_format(len(texts)),
                 )
             except Exception as exc:
                 # A raw exception (timeout, connection reset, non-JSON error
@@ -256,12 +290,19 @@ async def _translate_article(
                 if attempt < TRANSLATE_MAX_ATTEMPTS - 1 and should_retry(err, status):
                     await asyncio.sleep(backoff)
                     continue
-                print(f"[translate] {article.get('source')} {article.get('id')}: API error {status} {err.get('type')}")
+                # A 400 can mean the output contract itself was rejected.
+                detail = f" {str(err.get('message'))[:_LOG_SAMPLE_CHARS]!r}" if status == 400 else ""
+                print(f"[translate] {article.get('source')} {article.get('id')}: API error {status} {err.get('type')}{detail}")
                 return _translation_state(article, "failed", f"api-error-{status}")
             translated = _parse_translated_array(raw, len(texts))
             if translated:
                 break
-            print(f"[translate] {article.get('source')} {article.get('id')}: unparseable output (attempt {attempt + 1})")
+            items = _extract_array(raw)
+            # repr keeps the bounded sample on one log line.
+            print(f"[translate] {article.get('source')} {article.get('id')}: unparseable output "
+                  f"(attempt {attempt + 1}) stop_reason={metadata.get('stop_reason', 'unknown')} "
+                  f"expected={len(texts)} actual={'no-list' if items is None else len(items)} "
+                  f"chars={len(raw)} sample={raw[:_LOG_SAMPLE_CHARS]!r}")
             if attempt < TRANSLATE_MAX_ATTEMPTS - 1:
                 await asyncio.sleep(backoff)
     if not translated:
@@ -297,8 +338,8 @@ async def _translate_article(
 
 async def translate_english_content(articles: list) -> dict:
     """Translate article bodies for ENGLISH_SOURCES in place. Cheap no-op
-    (skipped entirely) when MINIMAX_API_KEY is unset, matching every other
-    MiniMax-backed build step."""
+    (skipped entirely) when OPENAI_API_KEY is unset, matching every other
+    OpenAI-backed build step."""
     report = {"eligible": 0, "cached": 0, "translated": 0, "failed": 0,
               "deferred": 0, "unavailable": 0, "partial": 0}
 
@@ -306,7 +347,7 @@ async def translate_english_content(articles: list) -> dict:
         incomplete = sum(report[key] for key in ("failed", "deferred", "unavailable", "partial"))
         status = ("disabled" if disabled else "complete" if not incomplete else
                   "partial" if report["cached"] + report["translated"] else "failed")
-        return {**report, "ok": not incomplete, "status": status}
+        return {**report, "ok": not disabled and not incomplete, "status": status}
 
     for article in articles:
         if article.get('source') in ENGLISH_SOURCES:
@@ -316,7 +357,8 @@ async def translate_english_content(articles: list) -> dict:
             if changed:
                 article['_unit_marker_repair_from'] = article['content']
                 _replace_content(article, cleaned)
-    if not MINIMAX_API_KEY:
+    if not OPENAI_API_KEY:
+        print("[WARN] OPENAI_API_KEY empty — translation disabled; continuing without AI")
         for a in articles:
             if a.get("source") in ENGLISH_SOURCES:
                 report["eligible"] += 1

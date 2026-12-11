@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # ---- to_hk：已經係繁體，保護「咸」 ---------------------------------------
 
 def test_to_hk_keeps_hong_kong_names_that_use_咸():
-    # 實測 MiniMax M3 譯 "David Beckham" 出「碧咸」，跟住俾 zhconv 整成「碧鹹」。
+    # 實測舊模型譯 "David Beckham" 出「碧咸」，跟住俾 zhconv 整成「碧鹹」。
     assert to_hk("碧咸") == "碧咸"
     assert to_hk("羅拉英格咸") == "羅拉英格咸"
     assert to_hk("咸豐") == "咸豐"
@@ -19,7 +19,7 @@ def test_to_hk_keeps_hong_kong_names_that_use_咸():
 
 
 def test_to_hk_still_sweeps_simplified_leftovers():
-    # 保護「咸」唔可以順手令個 function 冇晒作用——MiniMax 實測會漏簡體出嚟
+    # 保護「咸」唔可以順手令個 function 冇晒作用——舊模型實測會漏簡體出嚟
     # （「湯告鲁斯」），呢個先係 to_hk 存在嘅原因。
     assert to_hk("湯告鲁斯") == "湯告魯斯"
     assert to_hk("地区") == "地區"

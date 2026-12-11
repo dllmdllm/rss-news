@@ -36,6 +36,15 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Require notification token
+        env:
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+        run: |
+          if [ -z "${NTFY_TOKEN:-}" ]; then
+            echo "::error::NTFY_TOKEN missing; notifications unavailable"
+            exit 1
+          fi
+
       - uses: actions/checkout@v6
 
       - name: Pin Python interpreter
@@ -78,12 +87,12 @@ jobs:
         # Fail fast (~5s) instead of after a 12-min fetch. Catches:
         #   - a requirement that pip-installed but won't import (binary wheel
         #     mismatch, missing C runtime, partial cache corruption)
-        #   - MiniMax endpoint TCP:443 unreachable (DNS or firewall)
+        #   - OpenAI endpoint TCP:443 unreachable (DNS or firewall)
         # macOS port: the TCP probe is a Python socket instead of the
         # PowerShell/.NET TcpClient probe; same host, port and 5s budget.
         run: |
           python -c "import aiohttp, feedparser, trafilatura, dotenv, zhconv, cloudscraper, bs4, sentence_transformers; print('imports OK')"
-          python -c "import socket; s = socket.create_connection(('api.minimax.io', 443), timeout=5); s.close(); print('minimax tcp:443 OK')"
+          python -c "import socket; s = socket.create_connection(('api.openai.com', 443), timeout=5); s.close(); print('openai tcp:443 OK')" || echo "::warning::OpenAI TCP unavailable; continuing with AI fallback"
 
       - name: Retain prior public site
         # Only tracked docs are archived; no env, credentials or local reader
@@ -95,7 +104,7 @@ jobs:
         # publisher uses installed Python/Node and never calls paid providers.
         run: python -m pytest tests --ignore=tests/test_data_quality.py --ignore=tests/test_browser_smoke.py --ignore=tests/test_reader_mobile.py --ignore=tests/test_event_browser.py --ignore=tests/test_evidence_browser.py -q -rs
         env:
-          MINIMAX_API_KEY: ''
+          OPENAI_API_KEY: ''
           NTFY_TOKEN: ''
           WORKER_URL: ''
           NOTIFY_SECRET: ''
@@ -116,7 +125,7 @@ jobs:
           python tools/verify_publication.py --result "$RUNNER_TEMP/rss-news-prior-publication-${{ github.run_id }}.json" \
             || echo "::warning::prior-publication verification failed - continuing to fetch anyway (gate downgraded 2026-11-09)"
         env:
-          MINIMAX_API_KEY: ''
+          OPENAI_API_KEY: ''
           NTFY_TOKEN: ''
           WORKER_URL: ''
           NOTIFY_SECRET: ''
@@ -149,8 +158,8 @@ jobs:
           fi
           exit "$code"
         env:
-          MINIMAX_API_KEY:      ${{ secrets.MINIMAX_API_KEY }}
-          MINIMAX_MODEL:        ${{ secrets.MINIMAX_MODEL }}
+          OPENAI_API_KEY:      ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL:        ${{ secrets.OPENAI_MODEL }}
           NTFY_URL:             "https://oracle-vpn.tailed0df.ts.net:8447"
           NTFY_TOKEN:           ${{ secrets.NTFY_TOKEN }}
           NTFY_TOPIC:           "news-rss"
@@ -163,7 +172,7 @@ jobs:
           python tools/check_media_inventory.py docs || exit $?
           python -m pytest tests/test_data_quality.py -q
         env:
-          MINIMAX_API_KEY: ''
+          OPENAI_API_KEY: ''
           NTFY_TOKEN: ''
 
       - name: Commit & push if changed
@@ -196,6 +205,13 @@ jobs:
 
           # Stage ONLY the generated artefacts. Used both for the initial
           # commit and after every resync below.
+          changed_config=()
+          for config in config/watch_keywords.txt config/trending_keywords.txt; do
+            git diff --quiet HEAD -- "$config"
+            config_status=$?
+            if [ "$config_status" -eq 1 ]; then changed_config+=("$config");
+            elif [ "$config_status" -ne 0 ]; then exit 1; fi
+          done
           stage_outputs() {
             git add docs/data/articles.json docs/data/articles_index.json docs/data/analyses.json docs/data/feed.xml docs/data/feed_http_cache.json docs/data/content docs/data/graph.json docs/data/upcoming.json docs/data/panel_digests.json docs/data/embeddings.bin docs/data/embeddings_meta.json docs/data/similar.json docs/data/entities.json docs/data/build_status.json || return 1
             git add docs/data/breaking_alerts.json 2>/dev/null || true
@@ -207,11 +223,11 @@ jobs:
             # config/watch_keywords.txt 由 sync_watch_keywords_from_vault() 寫，
             # 要 stage 先可以俾 fast-watch.yml（喺 ubuntu 跑，見唔到 vault）
             # 下次 checkout 攞到最新關鍵字。
-            git add config/watch_keywords.txt 2>/dev/null || true
+            if [ "${#changed_config[@]}" -gt 0 ]; then git add -- "${changed_config[@]}" || return 1; fi
             # config/trending_keywords.txt 同上——由 sync_trending_keywords()
             # 寫（Google Trends 香港熱門字，每日一次），要 stage 先可以俾
             # fast-watch.yml 攞到。
-            git add config/trending_keywords.txt 2>/dev/null || true
+
             # source_health.json 同上——佢記住每個 source「連續幾耐 0 篇」，
             # 唔 stage 就每次 checkout 清零，24 小時嘅斷更門檻永遠夠唔到，
             # 等於成個偵測機制失效。
@@ -243,7 +259,7 @@ jobs:
               sleep 3
               continue
             fi
-            python tools/site_snapshot.py check-source --tested "$tested_source" --current origin/main || exit 1
+            python tools/site_snapshot.py check-source --tested "$tested_source" --current origin/main --local-config "${changed_config[@]}" || exit 1
             # MIXED reset, not soft: index becomes the latest origin/main tree,
             # then we re-stage only docs/data from the working tree. A soft
             # reset kept the whole OLD checkout tree in the index, so if a code
@@ -286,7 +302,7 @@ jobs:
           python tools/verify_publication.py --revision "${{ steps.publication.outputs.revision }}" --result "$RUNNER_TEMP/rss-news-publication-check-${{ github.run_id }}.json" \
             || echo "::warning::public Pages verification did not confirm the new revision yet (warn-only since 2026-11-09)"
         env:
-          MINIMAX_API_KEY: ''
+          OPENAI_API_KEY: ''
           NTFY_TOKEN: ''
           WORKER_URL: ''
           NOTIFY_SECRET: ''
@@ -311,6 +327,21 @@ jobs:
           retention-days: 3
           compression-level: 0
           if-no-files-found: warn
+
+      - name: Enforce notification and collection health
+        run: |
+          python - <<'PYHEALTH'
+          import json, sys
+          from pathlib import Path
+          steps = json.loads(Path('docs/data/build_status.json').read_text(encoding='utf-8'))['steps']
+          failed = [name for name in ('pipeline_health', 'breaking_alert', 'source_health')
+                    if steps.get(name, {}).get('ok') is False]
+          if steps.get('pipeline_health', {}).get('delivery_failed'):
+              failed.append('pipeline_health delivery')
+          if failed:
+              print('::error::Unhealthy collection/notification: ' + ', '.join(failed))
+              sys.exit(1)
+          PYHEALTH
 
       - name: Daily heartbeat
         # Silence is ambiguous: "no failure notify" can mean "all green" OR
@@ -342,6 +373,7 @@ jobs:
           NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
           NTFY_TOPIC: "news-rss"
         run: |
+          [ -n "${NTFY_TOKEN:-}" ] || { echo "::error::NTFY_TOKEN missing"; exit 1; }
           state_dir="$HOME/rss-news-state"
           mkdir -p "$state_dir"
           heartbeat_file="$state_dir/rss_news_heartbeat_state.txt"
@@ -360,12 +392,13 @@ jobs:
           fi
           ts=$(date -u +%H:%M)
           body=$(python -c 'import json, sys; print(json.dumps({"topic": sys.argv[1], "title": "rss-news heartbeat", "message": sys.argv[2], "priority": 3}))' "$NTFY_TOPIC" "OK rss-news heartbeat $today ${ts}Z")
-          response=$(curl -s -X POST "$NTFY_URL" -H "Authorization: Bearer $NTFY_TOKEN" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
+          response=$(curl -fsS --connect-timeout 5 --max-time 20 --retry 2 --retry-delay 5 --retry-max-time 75 -X POST "$NTFY_URL" -H "Authorization: Bearer $NTFY_TOKEN" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
           if printf '%s' "$response" | python -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("id") else 1)' 2>/dev/null; then
             printf '%s\n' "$today" > "$heartbeat_file"
             echo "heartbeat sent"
           else
-            echo "heartbeat failed: $response"
+            echo "::error::heartbeat delivery failed"
+            exit 1
           fi
 
       - name: Notify ntfy on failure
@@ -388,6 +421,7 @@ jobs:
           # cross mark below is a literal - bash reads the runner's UTF-8
           # step scripts natively; the PowerShell 5.1 ANSI misreading that
           # forced a [char]0x274C workaround on Windows does not exist here.
+          [ -n "${NTFY_TOKEN:-}" ] || { echo "::error::NTFY_TOKEN missing"; exit 1; }
           state_dir="$HOME/rss-news-state"
           mkdir -p "$state_dir"
           status_file="$state_dir/rss_news_build_status.txt"
@@ -407,11 +441,12 @@ jobs:
           run_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           text=$(printf '\u274c rss-news build failed\nrun #%s on %s\n%s' "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME" "$run_url")
           body=$(python -c 'import json, sys; print(json.dumps({"topic": sys.argv[1], "title": "rss-news build failed", "message": sys.argv[2], "priority": 4}))' "$NTFY_TOPIC" "$text")
-          response=$(curl -s -X POST "$NTFY_URL" -H "Authorization: Bearer $NTFY_TOKEN" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
+          response=$(curl -fsS --connect-timeout 5 --max-time 20 --retry 2 --retry-delay 5 --retry-max-time 75 -X POST "$NTFY_URL" -H "Authorization: Bearer $NTFY_TOKEN" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
           if printf '%s' "$response" | python -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("id") else 1)' 2>/dev/null; then
             printf 'failure\n' > "$status_file"
             rm -f "$status_file.pending"
             echo "ntfy notify sent"
           else
-            echo "ntfy notify failed: $response"
+            echo "::error::ntfy notification delivery failed"
+            exit 1
           fi

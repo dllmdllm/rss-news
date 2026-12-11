@@ -8,7 +8,7 @@ real-time. A genuine push-the-moment-it's-published webhook would need a
 separate always-on service watching the RSS feeds directly; this module
 deliberately doesn't attempt that.
 
-Purely rule-based (no MiniMax call) — keyword matching against
+Purely rule-based (no OpenAI call) — keyword matching against
 title/summary/tags, zero extra AI cost.
 
 WATCH_KEYWORDS is user-editable via an Obsidian vault note (VAULT_PATH),
@@ -33,7 +33,9 @@ from src.trends_watch import load_trending_keywords
 
 STATE_PATH  = Path(__file__).parent.parent / "docs" / "data" / "keyword_alerts.json"
 CONFIG_PATH = Path(__file__).parent.parent / "config" / "watch_keywords.txt"
-VAULT_PATH  = Path(r"C:\Users\Nary\Documents\LifeOS_Workspace\10_Projects\Active\RSS_News\RSS News - Watch Keywords.md")
+VAULT_PATH = Path(os.getenv("RSS_NEWS_VAULT_KEYWORDS", str(
+    Path.home() / "LifeOS_Workspace/10_Projects/Active/RSS_News/RSS News - Watch Keywords.md"
+))).expanduser()
 
 # 純粹係 CONFIG_PATH 都讀唔到（未 sync 過／檔案損毀）時嘅安全網，
 # 唔係日常改嘅位——日常改請用 VAULT_PATH 嗰個 vault 檔案。
@@ -167,6 +169,7 @@ def sync_watch_keywords_from_vault() -> None:
     CONFIG_PATH（下次 build 同 fast-watch checkout 都會用到）。VAULT_PATH
     淨係存在自己部機，喺其他環境見唔到就靜靜 skip，唔會累個 build 死。"""
     if not VAULT_PATH.exists():
+        print(f"[keyword] WARNING: vault keywords missing: {VAULT_PATH}")
         return
     try:
         text = VAULT_PATH.read_text(encoding="utf-8")

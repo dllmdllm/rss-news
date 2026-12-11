@@ -102,7 +102,7 @@
 
   function summaryPoints(article, limit = 5) {
     if (summaryIsTitleFallback(article)) return [];
-    // MiniMax 偶爾儲咗 literal "\n"（backslash + n），先 normalize 至真 newline。
+    // OpenAI 偶爾儲咗 literal "\n"（backslash + n），先 normalize 至真 newline。
     // 唔好用 "-" 做分隔符：會炒散「5-4 裁決」「e-sports」呢類內容。
     const raw = String(article.summary || "").replace(/\\n/g, "\n").trim();
     let points = raw

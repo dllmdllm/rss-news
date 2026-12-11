@@ -1082,3 +1082,29 @@ picture. No article-body fetch or new AI generation is involved.
   never delete saved/read/position data. Visible-page index checks only offer
   a new-count prompt. Applying requires a click and preserves current query,
   filters, focus and a visible reading anchor; polling never reloads the page.
+
+
+### 通知及抓取健康硬閘（2026-12-08 Claude review）
+
+- 三個通知 workflow 開始即檢查 `NTFY_TOKEN`；空值、401/403、重試後仍失敗
+  必須紅燈，唔可以靠 warning 當成功。ntfy ACK 必須有 `id`；401/403 唔重試。
+  共用 Python 發送最多三次，每次 5 秒、間隔 5 秒，唔可超過現有 30 秒外層。
+- Breaking 去重以 `cid` + 明確 `event_identity` 分辨新發展，逐個 ACK 即保存。
+  正式狀態係 `~/rss-news-state/breaking_alerts.json`（可用
+  `RSS_NEWS_BREAKING_STATE` 覆寫）；repo `docs/data/breaking_alerts.json` 只係 seed。
+  壞本機去重檔唔可以當空白重發。唔依賴 commit/push 成功先保存去重。
+- `source_health.record_pipeline_health()` 共用來源比例及 AI 連續失敗告警：
+  當次成功來源少過 50%，或者 translate/analyse 連續三輪失敗就記錄 degraded。
+  舊文／restored count 唔算本輪成功，304 可以。`build_status.json` 記錄比例、
+  最近成功抓取時間、連續次數及 pending；本機 `pipeline_health.json` 跨 checkout
+  保存（`RSS_NEWS_HEALTH_STATE` 可覆寫）。告警 ACK 後最多六小時再提醒。
+  workflow 發布後檢查健康，degraded／通知失敗唔發 OK heartbeat。
+- 壞 body/input hash 維持拒絕，改為隔離該文章並記錄 `cache_warnings`；
+  其他有效文章繼續發布，唔可以重新綁 hash 將壞 cache 變成成功。
+- Vault keywords 用 `RSS_NEWS_VAULT_KEYWORDS`，預設 Mac vault
+  `10_Projects/Active/RSS_News/RSS News - Watch Keywords.md`；缺檔要 warning。
+  commit-back 只 stage 本輪改過嘅 config；上游同時改同一檔就中止重建。
+- Guardian 亦處理 queued/pending/waiting 卡死 run；running 用 startedAt，
+  排隊用 createdAt。取消訊息按 API 結果，送失敗先保存 pending 再紅燈。
+  本機 dispatch race guard 只阻擋 30 分鐘內 run；三連敗寫 state 同發告警。
+- 測試必須隔離新增 persistent health 路徑；`tests/conftest.py` 提供 fixture。

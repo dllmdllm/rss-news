@@ -598,3 +598,22 @@ def test_in_quiet_hours_boundaries():
     assert KA._in_quiet_hours(datetime(2026, 1, 1, 22, 59, tzinfo=timezone.utc))  # HKT 06:59
     assert not KA._in_quiet_hours(datetime(2026, 1, 1, 23, 0, tzinfo=timezone.utc))  # HKT 07:00
     assert not KA._in_quiet_hours(datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc))  # HKT 20:00
+
+
+def test_missing_vault_warns_and_preserves_config(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(KA, 'VAULT_PATH', tmp_path/'missing.md')
+    monkeypatch.setattr(KA, 'CONFIG_PATH', tmp_path/'config.txt')
+    KA.CONFIG_PATH.write_text('existing', encoding='utf-8')
+    KA.sync_watch_keywords_from_vault()
+    assert 'WARNING' in capsys.readouterr().out
+    assert KA.CONFIG_PATH.read_text(encoding='utf-8') == 'existing'
+
+
+def test_vault_path_environment_override(tmp_path):
+    import os, subprocess, sys
+    target = tmp_path/'keywords.md'
+    result = subprocess.run([sys.executable, '-c', 'from src.keyword_alert import VAULT_PATH; print(VAULT_PATH)'],
+                            env=dict(os.environ, RSS_NEWS_VAULT_KEYWORDS=str(target), OPENAI_API_KEY='', NTFY_TOKEN=''),
+                            capture_output=True, text=True, check=True)
+    assert result.stdout.strip() == str(target)
+    assert 'LifeOS_Workspace' in str(KA.VAULT_PATH) and 'C:\\' not in str(KA.VAULT_PATH)

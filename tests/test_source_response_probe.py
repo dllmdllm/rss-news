@@ -68,4 +68,4 @@ def test_diagnostic_workflow_cannot_run_paid_build_or_publish():
     assert 'runs-on: [self-hosted, macOS]' in workflow
     assert 'timeout-minutes: 10' in workflow
     assert 'secrets.' not in workflow and 'build.py' not in workflow and 'git push' not in workflow
-    assert "MINIMAX_API_KEY: ''" in workflow and 'retention-days: 3' in workflow
+    assert "OPENAI_API_KEY: ''" in workflow and 'retention-days: 3' in workflow

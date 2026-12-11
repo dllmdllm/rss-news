@@ -297,7 +297,8 @@ def test_main_skips_without_token(monkeypatch, tmp_path):
         raise AssertionError("should not fetch")
     monkeypatch.setattr(FW, "_fetch_watched", fail_fetch)
 
-    asyncio.run(FW.main())
+    with pytest.raises(RuntimeError):
+        asyncio.run(FW.main())
     assert not (tmp_path / "state.json").exists()
 
 
@@ -428,7 +429,8 @@ def test_main_saves_partial_progress_on_timeout(monkeypatch, tmp_path):
         return articles
     monkeypatch.setattr(FW, "_fetch_watched", slow_fetch)
 
-    asyncio.run(FW.main())
+    with pytest.raises(RuntimeError):
+        asyncio.run(FW.main())
 
     seen = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))["seen"]
     # _fetch_watched 本身逾時緊，所以 articles 停留喺空 list——但最緊要係
@@ -536,7 +538,8 @@ def test_main_does_not_mark_seen_on_failed_send(monkeypatch, tmp_path):
         return 500
     monkeypatch.setattr(FW, "_send_ntfy", failing_send)
 
-    asyncio.run(FW.main())
+    with pytest.raises(RuntimeError):
+        asyncio.run(FW.main())
 
     seen = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))["seen"]
     assert "hit1" not in seen
