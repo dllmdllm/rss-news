@@ -316,7 +316,9 @@ def test_workflow_verification_precedes_heartbeat_and_preserves_existing_schedul
     assert 'steps.publication.outputs.revision' in verify and 'python tools/verify_publication.py' in verify
     assert "OPENAI_API_KEY: ''" in verify and "NTFY_TOKEN: ''" in verify
     assert 'build.py' not in verify and 'workflow run' not in verify
-    assert 'cron: "*/20 * * * *"' in text and 'cancel-in-progress: false' in text
+    # Owner's schedule (2026-12-11): every 30 min by day, hourly HKT 00:00–06:00.
+    assert 'cron: "*/30 0-15,23 * * *"' in text and 'cron: "0 16-22 * * *"' in text
+    assert 'cancel-in-progress: false' in text
     assert 'timeout-minutes: 25' in text
 
 

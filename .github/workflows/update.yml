@@ -2,7 +2,9 @@ name: Update RSS News
 
 on:
   schedule:
-    - cron: "*/20 * * * *"   # every 20 minutes
+    # Cron is UTC; HKT = UTC+8 (owner's schedule, 2026-12-11):
+    - cron: "*/30 0-15,23 * * *"   # HKT 07:00–23:30, every 30 minutes
+    - cron: "0 16-22 * * *"        # HKT 00:00–06:00, hourly
   workflow_dispatch:           # allow manual trigger
   push:
     branches: [main]
@@ -14,7 +16,7 @@ on:
 concurrency:
   group: update-rss
   # Let the running build finish — cancelling it mid-way when a build exceeds
-  # the 20-min cron interval means nothing ever gets pushed. A newer queued run
+  # the cron interval (30 min by day, 60 at night) means nothing ever gets pushed. A newer queued run
   # will supersede older pending ones automatically.
   cancel-in-progress: false
 
@@ -29,7 +31,7 @@ jobs:
     # and the job died at the old 16-min cap before build.py even started —
     # zero pushes all morning. build.py self-caps at 850s, so the ceiling
     # here only needs to absorb slow checkout/pip, not a runaway build.
-    # Overlap with the 20-min cron is safe: concurrency group queues the
+    # Overlap with the next scheduled run is safe: concurrency group queues the
     # newer run, cancel-in-progress stays false.
     timeout-minutes: 25
     defaults:
