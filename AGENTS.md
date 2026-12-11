@@ -19,16 +19,17 @@ rss-news/
 ├── src/
 │   ├── fetch.py          # 並發抓取 RSS feeds（asyncio + aiohttp）；標題翻譯
 │   ├── scrape.py         # 全文抓取：trafilatura + 各站自訂解析器
-│   ├── analyse.py        # AI 分析：摘要 / 評分 / 標籤 / 情緒 / 話題（MiniMax）
-│   ├── panel_digest.py   # 話題聚焦：共識 / 各媒體角度 / 張力（MiniMax）
+│   ├── analyse.py        # AI 分析：摘要 / 評分 / 標籤 / 情緒 / 話題（OpenAI）
+│   ├── panel_digest.py   # 話題聚焦：共識 / 各媒體角度 / 張力（OpenAI）
 │   ├── embed.py          # 語義向量：計算 embeddings → similar.json
-│   ├── breaking_alert.py # 突發通知：Telegram bot 推送
-│   ├── keyword_alert.py  # 慢速關鍵字通道：隨 build（~20 分鐘）比對 WATCH_KEYWORDS（+ trending）→ keyword_alerts.json + Telegram
+│   ├── breaking_alert.py # 突發通知：ntfy 推送（server 喺 Oracle VPS）
+│   ├── keyword_alert.py  # 慢速關鍵字通道：隨 build（~20 分鐘）比對 WATCH_KEYWORDS（+ trending）→ keyword_alerts.json + ntfy
 │   ├── fast_watch.py     # 快速關鍵字通道：獨立 ubuntu workflow（5 分鐘），淨查 3 個最快 source 標題，唔碰 docs/data
 │   ├── trends_watch.py   # Google Trends（香港）熱門字：隨 build（~20 分鐘）sync → trending_keywords.txt，自動並入關鍵字監控
-│   ├── daily_brief.py    # 每日早報：HKT 06:00 後首個 build 綜合 24h top stories（MiniMax）→ daily_brief.json + Telegram
 │   ├── entity_digest.py  # 實體摘要：聚合人物 / 機構 → entities.json
-│   ├── minimax_client.py # MiniMax API thin wrapper（共用 HTTP shape + thinking 參數）
+│   ├── llm_client.py     # OpenAI Chat Completions thin wrapper（共用 HTTP shape、錯誤分類、circuit）
+│   ├── ai_health.py      # AI 斷線偵測：ntfy 告警 + 每小時試一次 → ai_health.json
+│   ├── boilerplate.py    # 已核實來源樣板清理（Yahoo 推介欄、星島時間戳等）
 │   └── feeds.py          # RSS 來源定義及常數
 ├── config/
 │   ├── watch_keywords.txt     # keyword_alert.py / fast_watch.py 共用嘅關鍵字清單，由 vault sync 寫，唔好手改
@@ -57,7 +58,8 @@ rss-news/
 │       ├── embeddings_meta.json
 │       ├── breaking_alerts.json
 │       ├── keyword_alerts.json # keyword_alert.py 已推送記錄（dedup 用）
-│       ├── daily_brief.json    # 今日早報（index 頁早報卡 + TTS）
+│       ├── daily_brief.json    # 已停產（daily_brief.py 已刪）；前端只顯示當日早報，舊檔唔會出
+│       ├── ai_health.json      # AI 健康狀態（ai_health.py；要 stage）
 │       ├── feed_http_cache.json  # HTTP 304 cache
 │       └── content/            # 各文章完整 HTML（{id}.json）
 ├── CLAUDE.md             # 本文件（source of truth）
@@ -66,7 +68,7 @@ rss-news/
 ├── requirements.txt
 └── .github/
     └── workflows/
-        ├── update.yml     # GitHub Actions：每 20 分鐘執行 build.py（job timeout 25 min，self-hosted）
+        ├── update.yml     # GitHub Actions：每 20 分鐘執行 build.py（job timeout 25 min，Mac mini self-hosted）
         ├── guardian.yml   # 斷更偵測 + wedge run 清理（ubuntu，每 30 分鐘）
         └── fast-watch.yml # 快速關鍵字通道（ubuntu，5 分鐘一次，00:00-07:00 HKT 除外）
 ```
@@ -84,14 +86,14 @@ RSS Feed
                           ├─ detect_duplicates() → cluster_articles()
                           ├─ panel_digest.py  話題聚焦
                           ├─ embed.py         語義向量 + 相似文章
-                          ├─ breaking_alert.py  Telegram 突發通知
+                          ├─ breaking_alert.py  ntfy 突發通知
                           ├─ keyword_alert.py   慢速關鍵字通道（同時 sync vault → config/watch_keywords.txt
                           │                      + trends_watch.py 隨 build sync → config/trending_keywords.txt）
                           ├─ entity_digest.py   實體摘要
                           └─ save_json()  → docs/data/
 
 fast_watch.py（獨立 ubuntu workflow，5 分鐘一次，唔行上面條 pipeline）
-  └─→ 淨查星島頭條 / am730 / TVB新聞標題 → 比對 config/watch_keywords.txt → Telegram
+  └─→ 淨查星島頭條 / am730 / TVB新聞標題 → 比對 config/watch_keywords.txt → ntfy
 ```
 
 ---
@@ -105,11 +107,11 @@ fast_watch.py（獨立 ubuntu workflow，5 分鐘一次，唔行上面條 pipeli
 | 全文解析 | `trafilatura` | 自動識別正文、保留圖片順序、抗噪聲強 |
 | HTML 解析 | `beautifulsoup4` | 自定義元素展開、圖片修復 |
 | 繁簡轉換 | `zhconv` | 簡體 → 香港繁體 |
-| 標題翻譯 | MiniMax M2.7 | 英文 RSS 標題批量翻譯 |
+| 標題翻譯 | OpenAI（預設 `gpt-6-luna`） | 英文 RSS 標題批量翻譯 |
 | 反爬蟲繞過 | `cloudscraper` | 繞過 Cloudflare 驗證 |
 | 環境變數 | `python-dotenv` | 讀取 .env（API Key）|
 | 前端 | 純 HTML + Vanilla JS | 快，無框架開銷 |
-| AI 分析 | MiniMax M2.7 | 摘要 / 評分 / 標籤 / 情緒 / 話題 |
+| AI 分析 | OpenAI（預設 `gpt-6-luna`） | 摘要 / 評分 / 標籤 / 情緒 / 話題 |
 | 語義搜尋 | `sentence-transformers` | 文章向量化，計算相似度 |
 | 執行環境 | Python 3.13 | 最新穩定版 |
 
@@ -123,31 +125,22 @@ fast_watch.py（獨立 ubuntu workflow，5 分鐘一次，唔行上面條 pipeli
 {"name": "來源名稱", "url": "RSS URL", "category": "分類"}
 ```
 
-### 新聞（本地）
-| 來源 | 備註 |
+2026-12-11 嘅 37 個 feed（以 `src/feeds.py` 為準，呢度只係索引）：
+
+| 分類 | 來源 |
 |---|---|
-| RTHK 本地 | RSS ✓ |
-| 明報即時 | RSS ✓；全文若被封，保留 RSS／minimal fallback，不繞過限制 |
-| HK01 突發 / 社會 | 非 RSS，爬蟲 + `__NEXT_DATA__` 解析 |
-| 東網 本地 | 非 RSS，自訂 DOM 解析器 |
-| 星島頭條 | RSS ✓ |
+| 新聞 | RTHK 本地、明報 本地、am730、東網 本地、星島頭條、HK01 突發／社會、TVB 新聞、Now 新聞 |
+| 國際 | RTHK 國際／大中華、明報 國際／中國、東網 國際、HK01 國際／中國、Now 國際 |
+| 娛樂 | 明報 娛樂、東網 娛樂、HK01 娛樂 |
+| 消閒 | 明報 消閒、WeekendHK、GoTrip、HK01 熱話、HK01 深圳 |
+| 科技 | cnBeta、HKEPC、Unwire、Yahoo 科技（`fetcher: yahoo`，2026-07-25 頂替 Engadget 中文）、9to5Mac、New MobileLife |
+| 網媒 | 法庭線、The Collective HK（兩個 `wordpress_public`）、The Witness |
+| 外媒 | HuffPost 新聞／娛樂／生活 |
 
-### 國際
-RTHK 國際 / 大中華、明報 國際 / 中國、東網 國際、星島 即時中國 / 國際、HK01 即時國際 / 中國
+- 明報：全文若被封，保留 RSS／minimal fallback，不繞過限制
+- HK01：非 RSS，爬蟲 + `__NEXT_DATA__` 解析；東網：自訂 DOM 解析器
 
-### 娛樂
-明報 娛樂、東網 娛樂、星島 娛樂、HK01 娛樂
-
-### 消閒
-明報 消閒、WeekendHK、GoTrip
-
-### 科技
-cnBeta、HKEPC、Unwire、9to5Mac、New MobileLife、TVB News、Now News、
-Yahoo 科技（`fetcher: yahoo`，2026-07-25 頂替 Engadget 中文）
-
-### 網媒
-法庭線、The Collective HK、香港法庭新聞
-
+### 網媒（WordPress API）
 法庭線 / The Collective HK 使用官方首頁宣告嘅 public WordPress posts API
 （`fetcher: wordpress_public`）：只讀 `context=view` / `status=publish`，要求
 `protected:false`，單次最多 40 篇、15 秒。保留原 RSS URL 作來源記錄，另寫
@@ -193,7 +186,7 @@ HuffPost 新聞 / 娛樂 / 生活（`us-news` / `entertainment` / `life` section
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env        # 填入 MINIMAX_API_KEY
+cp .env.example .env        # 填入 OPENAI_API_KEY
 python build.py
 # 輸出：docs/data/ 下所有 JSON 文件
 ```
@@ -221,7 +214,7 @@ GitHub Actions（`.github/workflows/update.yml`）每 20 分鐘執行一次 `bui
   整批選定檔案64MiB。Git先查大小，HTTP按該commit預期長度逐段SHA256；gzip／deflate
   的傳輸及解壓大小都受限，唔緩衝整份HTTP正文。其他asset／sidecar及所有來源仍8MiB，
   DNS／TLS／redirect、8秒請求、6連線及原有重試界線保留；唔可skip超限檔或當成功。
-- 每日第一個成功 run 發 Telegram heartbeat；失敗 run 發 Telegram 通知
+- 每日第一個成功 run 發 ntfy heartbeat；失敗 run 發 ntfy 通知
   （**只喺由綠轉紅嗰下發一次**，連炒唔會洗版；持續斷更嘅提醒由 guardian 負責）
 
 ### Guardian（`.github/workflows/guardian.yml`）
@@ -232,36 +225,29 @@ GitHub Actions（`.github/workflows/update.yml`）每 20 分鐘執行一次 `bui
    2026-06-08 一個 run 卡 6h41m，後面 58 個 run 喺 queue 互相取代 14 小時）
 2. **斷更偵測**：最新 data commit（`docs/data/articles.json`）超過 75 分鐘
    → 自動補 dispatch update.yml（兼治 GitHub cron 漏拍同 wedge 善後）
-3. **告警去重**：由新鮮轉 stale 嗰下 Telegram 嗌一次（持續 stale 每 6 小時提一次），
+3. **告警去重**：由新鮮轉 stale 嗰下 ntfy 嗌一次（持續 stale 每 6 小時提一次），
    恢復時發 🟢。State 經 Actions cache（`guardian-state-*` key）傳遞
 
-Secrets：`MINIMAX_API_KEY`、`TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`
+Secrets：`OPENAI_API_KEY`（可選 `OPENAI_MODEL`）、`NTFY_TOKEN`。ntfy server 喺 Oracle VPS
+（`oracle-vpn.tailed0df.ts.net`）：Mac mini 用 `:8447`，GitHub-hosted workflow
+（guardian／fast-watch）用 `:10000`——改 port 之前先確認 hosted runner 連唔連到。
 
-### Self-hosted runner（部署喺本機 Windows）
+### Self-hosted runner（Mac mini，2026-11-09 起）
 
-Workflow 跑喺 `windows-home` self-hosted runner（`C:\actions-runner`）。
-「網站冇 update」十居其九係呢層出事，唔係 build.py 本身：
+`update.yml` 同 `source-response-probe.yml` 跑喺 `[self-hosted, macOS]`（Mac mini，
+guardian 訊息叫佢 `mac-mini-rss`）；guardian、fast-watch、CI 跑 GitHub-hosted
+Ubuntu。「網站冇 update」十居其九係 runner 層出事，唔係 build.py 本身：
 
-- **Runner**：已裝成 Windows service `actions.runner.dllmdllm-rss-news.windows-home`
-  （2026-06-11 起，跑喺 **LocalSystem**，唔使 login 都會跑）。
-  ⚠️ LocalSystem 見唔到 per-user 嘢：MS Store Python / user PATH / user pip cache
-  全部唔存在。Workflow 嘅 Python 一定要用 all-users 安裝
-  （`C:\Program Files\Python313`，python.org installer InstallAllUsers=1）。
-  2026-06-11 切去 service 後正正係呢個位炒咗 80 個 run（舊 pin 指住
-  `$env:LOCALAPPDATA\Microsoft\WindowsApps`，SYSTEM 下解析去 systemprofile）。
-- **Watchdog / keeper（已退役）**：`rss-news-watchdog` 同 `rss-news-watchdog-keeper`
-  task 已 Disabled（service 化之後冇存在價值）。Service 自帶 failure restart
-  （5s/10s/30s，reset 86400——`sc.exe qfailure` 可查）。卡死 run 由 guardian
-  workflow 負責 cancel，唔再靠本機 script。
-- **Dispatch task**：`rss-news-dispatch`（每 20 分鐘）— GitHub 原生 cron 唔可靠，
-  用 `gh workflow run` 補位。
-- 診斷三步：`gh api repos/dllmdllm/rss-news/actions/runners`（offline?）→
-  `Get-Process Runner.Listener`（死咗?）→ `C:\actions-runner\_diag\watchdog.log`
-- Runner 長時間 offline 後，queue 入面嘅 run 可能 wedge（online 咗都唔執）：
-  cancel 晒 stuck runs 再 `gh workflow run update.yml` 即可
-- ~~治本選項~~（✅ 2026-06-11 已執行）：runner 已裝成 Windows service。
-  診斷改用 `Get-Service actions.runner.*`；watchdog / keeper task 係 service 化
-  之前嘅遺物，service 模式下唔再係主力
+- **Runner**：launchd service，以 user `nary` 身份跑。launchd 繼承嘅 PATH 好窄
+  （冇 Homebrew），所以 workflow 用 `/opt/homebrew/bin/python3.13` 喺 checkout 外面
+  建 venv（`$HOME/rss-news-venv`，site-packages 跨 run 保留），再將 venv 同
+  Homebrew 加入 `GITHUB_PATH`——唔好改返用 `python` 隨 PATH 解析。
+- 卡死 run 由 guardian 負責 cancel；斷更超過 75 分鐘 guardian 會補 dispatch。
+- 診斷：`gh api repos/dllmdllm/rss-news/actions/runners`（offline?）→ 喺 Mac mini
+  查 runner service 同 `_diag` log。Runner 長時間 offline 後 queue 入面嘅 run
+  可能 wedge：cancel 晒 stuck runs 再 `gh workflow run update.yml`。
+- Windows 時代（`windows-home`、LocalSystem service、Task Scheduler dispatch、
+  PowerShell 引號規則）已退役；git history 有舊記錄。
 
 ---
 
@@ -269,7 +255,7 @@ Workflow 跑喺 `windows-home` self-hosted runner（`C:\actions-runner`）。
 
 `.claude/`（gitignored，不入 repo）：
 
-- **Hook：`hooks/block-env-edit.py`**（PreToolUse）— 擋 `Edit/Write/MultiEdit` on (1) `.env`（保護 `MINIMAX_API_KEY` / `TELEGRAM_BOT_TOKEN`），(2) 任何 `docs/data/` 之下嘅 generated artifact（`articles.json` / `analyses.json` / `embeddings.bin` etc. — 改源頭，唔好手改 output）
+- **Hook：`hooks/block-env-edit.py`**（PreToolUse）— 擋 `Edit/Write/MultiEdit` on (1) `.env`（保護 `OPENAI_API_KEY` / `NTFY_TOKEN`），(2) 任何 `docs/data/` 之下嘅 generated artifact（`articles.json` / `analyses.json` / `embeddings.bin` etc. — 改源頭，唔好手改 output）
 - **Hook：`hooks/pycompile-check.py`**（PostToolUse）— 改完 `.py` 即時跑 `python -m py_compile`，秒級 catch syntax / indent error，特別針對 `scrape.py` 嘅自訂 parser
 - **Hook：`hooks/bump-sw-cache.py`**（PostToolUse）— 改完 `docs/index.html` / `docs/article.html` / `docs/js/**` / `docs/css/**` / `docs/vendor/**` / `docs/manifest.json` 後自動 bump `docs/sw.js` 嘅 `CACHE` version，迫 iOS Safari / SW 重抓新 asset（避免黑屏 / stale UI bug）
 - **Hook：`hooks/run-related-test.py`**（PostToolUse）— 改完 source / frontend 即時跑對應 pytest（`src/<x>.py` → `tests/test_<x>.py`；`docs/js/*` / `docs/sw.js` / `docs/*.html` → `tests/test_frontend.py`；`build.py` → `tests/test_build.py`），90s timeout，失敗 surface 返畀 Claude 即時 fix
@@ -312,32 +298,36 @@ rules](https://claude.com/blog/the-new-rules-of-context-engineering-for-claude-5
 
 以下係經過 debug 確認的非顯而易見決定，修改前請先了解原因。
 
-### MiniMax API 接入方式
+### AI provider：OpenAI（`src/llm_client.py`，2026-12-11 起）
 
-`src/analyse.py` 使用 **Anthropic-compatible endpoint**，**不是** MiniMax 原生 API：
+MiniMax plan 冇續：2026-11-04 起每個 request 都 HTTP 429，`analyses.json` 由
+11-09 起係空，每個 build 白燒 ~370 秒 retry，37 日冇人知。全部 AI 模組
+（analyse / 標題同全文翻譯 / panel / entity）共用 `post_messages()`：
 
 ```
-POST https://api.minimax.io/anthropic/v1/messages
-Header: x-api-key: <MINIMAX_API_KEY>        ← 不是 Bearer，不是 Authorization
-Header: anthropic-version: 2023-06-01
+POST https://api.openai.com/v1/chat/completions   （OPENAI_BASE_URL 可改）
+Authorization: Bearer <OPENAI_API_KEY>
+model: OPENAI_MODEL，預設 gpt-6-luna；max_completion_tokens；reasoning_effort: none
 ```
 
-- 不需要 GroupId、不需要 Bearer token
-- Response 格式：`data["content"][0]["text"]`（要篩 `type == "text"` 嘅 block，因為 M2.7 會前置 thinking block）
-- 錯誤碼 `overloaded_error`（529）需 retry，10s/20s backoff
-- Rate limit 1002 → 調低 `ANALYSE_CONCURRENCY`（目前 5，安全上限約 500 RPM）
-- **thinking 參數**：所有 structured-output 調用（translate / analyse / panel / entity /
-  daily_brief）都傳 `thinking={"type": "disabled"}`——reasoning tokens 會食
-  `max_tokens` 令 JSON 答案被截斷。M2.7：呢個參數接受但無視，thinking 本身冧唔到、永遠
-  開住（2026-06-10 probe 確認）。**M3**（官方文件 2026-07 核實）：預設**關**，
-  `disabled` 明確保持關閉、`adaptive` 先會開——同之前 CLAUDE.md 記錄嘅「M3 預設開」
-  方向相反（可能係 preview 階段改咗預設值），但兩個方向代碼都安全，因為已經明確傳
-  `disabled`，唔使因為呢次修正而改 code
-- **遷移去 M3**：淨係改 `MINIMAX_MODEL` 環境變數（`.env` / GitHub secret），四個
-  AI 模組零改動；已用真實 API A/B 測試過 analyse 嘅 prompt，M3 輸出格式正確、
-  用字更穩（M2.7 出過簡體字「地区」漏網）。Pricing 兩個 model 一樣（$0.30/$1.20
-  每百萬 input/output tokens，M3 淨係輸入超過 512K tokens 先加價，遠超呢個 project
-  用量）。2026-07-13 已切換
+- **reasoning 一定要關**：reasoning tokens 計入 `max_completion_tokens`，開咗 JSON 答案
+  會被截斷。`OPENAI_REASONING_EFFORT` 設做空字串先會唔送呢個參數（俾唔接受佢嘅
+  兼容 provider 用）；model 回 400 指明 `reasoning_effort` 就自動去走再試一次。
+- **唔好 retry 嘅錯**：OpenAI 用 429 同時代表 rate limit 同冇額度。`insufficient_quota`、
+  billing、`invalid_api_key`、`model_not_found`、401／403、
+  `unsupported_country_region_territory` 都係 fatal：開 per-process circuit，之後嘅
+  call 即刻返 `{"type": "circuit_open"}`，唔再發 request。普通 429／5xx 先 retry。
+- ⚠️ **OpenAI 唔支援香港**（官方支援地區清單冇香港，2026-12-11 核實），清單寫明喺
+  唔支援地區用可能會封 account。Mac mini 用香港網絡出街就會收 403。唔好用 VPN／
+  轉發去避；要喺香港用就揀支援香港、兼容 OpenAI 格式嘅 provider（改
+  `OPENAI_BASE_URL`／`OPENAI_MODEL`／key，唔使改 code）。
+- **斷線告警**（`src/ai_health.py`）：fatal 錯即刻、其他全失敗持續 60 分鐘先 ntfy
+  一次，之後每 24 小時提一次，恢復發 🟢。fatal 之後下個 build 起停晒 AI，每 60 分鐘
+  先試一次（endpoint／model 改咗就即刻試），免得冇錢／被封嘅 account 一日俾人打
+  72 次。State 喺 `docs/data/ai_health.json`，**一定要喺 `stage_outputs()`**；
+  只存機器碼同 endpoint+model 嘅短 hash，永遠唔存 key 或 provider 原文。
+- 換 model／provider 會令 `ANALYSIS_VERSION` 等版本 hash 改變：舊分析唔會綁落新輸入，
+  照正常配額重做。
 
 ### scrape 超時架構
 
@@ -386,9 +376,9 @@ cancel 個 wait_for 淨係停止等待，唔會真正殺咗個 thread（Python �
 ⚠️ **呢種死法喺 Actions log 係完全隱形**：native crash 唔會 unwind 上 Python
 （冇 traceback），而 stdout 喺 pipe 底下 block-buffered，process 被 OS 殺嗰下
 buffer 一齊冇——log 得返一句 `exit code 1`，零 output。見到呢個 pattern
-（~12 秒、冇 output、exit 1）**唔好去 debug build.py 邏輯**，去查本機
-Windows Application event log（`Get-WinEvent -ProviderName 'Application Error'`）。
-`faulthandler` 就係為咗令下次唔使再咁查。
+（~12 秒、冇 output、exit 1）**唔好去 debug build.py 邏輯**，去查 runner 機嘅
+native crash 記錄（Windows 時代係 Application event log；macOS 喺
+`~/Library/Logs/DiagnosticReports`）。`faulthandler` 就係為咗令下次唔使再咁查。
 
 `update.yml` 個 build step 快失敗 retry 一次。⚠️ **判斷條件係 elapsed time
 （<420s）而唔係 exit code**——build.py 自己 850s 逾時嗰陣一樣係 exit 1，
@@ -438,8 +428,11 @@ Yahoo 嘅「其他人也在看」欄**嵌住成篇完整推薦文章**（唔止�
 _YAHOO_BODY_SELECTOR = "section.module-article-body div.atoms"
 ```
 
-`div.atoms` 以外全部係 chrome（麵包屑、重複標題、byline、出版商 logo、推薦欄）。
+`div.atoms` 以外全部係 chrome（麵包屑、重複標題、byline、出版商 logo）。
 入面仲有「廣告」spacer 段落，用 `_YAHOO_AD_MARKER_RE` 濾走。
+⚠️ 「其他人也在看」推介欄其實喺 `div.atoms` **入面**（2026-12-11 實測 62/118 篇
+中招，佔佢哋正文中位數 77%）：由 `src/boilerplate.py` 喺個標題度截斷，見下面
+「已核實來源樣板清理」。
 
 ⚠️ **驗 parser 要讀返抽到嘅文字，唔可以淨係量長度**——垃圾正正係撐大字數嗰樣嘢，
 所以污染咗嘅版本反而「睇落健康」。乾淨版每篇得 500-1,800 字（多數係短快訊）。
@@ -470,13 +463,43 @@ img + content
 原因：`BeautifulSoup` 會將 HTML fragment 包成完整 `<html><head></head><body>…</body></html>`
 結構，`<img>` 若在 `<html>` 之前，瀏覽器 `innerHTML` 賦值時會忽略。
 
-### update.yml PowerShell step 引號鐵律
+### scrape 前重用已核實正文、記住被拒（2026-12-11）
 
-Runner 係 Windows PowerShell 5.1。native 指令（gh/curl）嘅參數**唔好用內嵌雙引號**
-（bash 式 `\"` 會被 PS 斬開參數；經變數傳入嘅內層引號會被 C runtime 剝走——
-run #5664 一役兩種寫法都中）。要過濾／計數就攞 JSON 返嚟用 `ConvertFrom-Json` +
-`Where-Object` 做；send Telegram 要 `-Body ([Text.Encoding]::UTF8.GetBytes($body))`，
-PS 5.1 對 string body 硬編碼 ISO-8859-1（charset 聲明冇用，❌ 曾變 âŒ）。
+Feed 每個 cycle 都由零砌 row，舊文冇正文。之前每篇重新列出嘅文都入 scrape
+queue，仲掛住舊 `pending-budget` label 排頭位，新文永遠輪唔到（am730 391 篇有
+351 篇錯 label，最新嗰批冇全文）。而家 build 喺 scrape 前：
+
+- `_hydrate_verified_bodies()`：同 identity 嘅上一版已核實全文（同 post-scrape
+  retention 一樣嘅驗證：sidecar `fallback == "none"`、hash 吻合）即刻還原，標
+  `available`。Scrape queue 先俾冇全文嘅（之前 defer 嘅先、同組最新先），**用剩
+  嘅 slot 先 refresh 已有全文**（最新先），per-source budget 唔變。Refresh 未完成
+  就保留原正文 `available`；refresh 失敗照舊披露「最新嘗試未取得全文」。
+- **Budget defer 唔係失敗**：`rss-budget` 唔可以產生 `content_retention` 通知
+  （之前 756 篇假通知）。真失敗嘅通知會一直留到下次真正嘗試。
+- `_carry_known_denials()`：上一版 `failed` 兼 `rss-blocked`／`rss-tls-error`／
+  `rss-unsafe-url`（WordPress API 來源連 `rss-http-error`）嘅文，唔再每 build 去
+  撞同一頁（法庭線一日 ~1,150 次 HTTP 520），直接用今次 RSS／API 文字。
+
+### 已核實來源樣板清理（`src/boilerplate.py`）
+
+喺 `_finalize_article_body()` 入面跑（先核對舊 hash、改完重綁 hash、失效舊引文），
+所以新抓同已儲存嘅正文都喺 AI 分析之前清走。每條規則都要寫明來源同精確特徵
+（2026-12-11 喺已儲存正文點過數）：Yahoo「其他人也在看」標題及之後全部；
+星島開頭「發佈時間／更新時間」戳；東網結尾「on.cc東網」同兩句東方日報推廣；
+WeekendHK／GoTrip 帶 `utm_source=faq` 嘅 FAQ 問答對（之後嘅圖片來源 credit 保留）；
+HK01「（全文完）」及之後推廣；RTHK `sdc.rthk.hk` 1x1 追蹤圖。
+
+- 規則只刪唔加、idempotent，冇改動就原 byte 返回（唔好重新 serialize）
+- ⚠️ **唔好憑一頁估 pattern**；加規則要先喺已儲存正文點數，test 要包括「正文入面
+  出現同一句」唔誤刪
+- 清理會令舊文 `content_updated_at` 變一次（正文 bytes 真係改咗）
+
+### 未來日期
+
+Feed row 日期遲過而家 +5 分鐘就排除（`fetch._exclude_future_rows`，intake ledger
+記 `future-publication-date`），retention 亦唔帶落去：未來日期永遠唔會過 30 小時
+窗口，前端又會收起，結果一直留喺數據（星島一篇 RSS 寫 2027-03-10，原文係
+2026-12-10）。
 
 ### GitHub Actions push 策略
 
@@ -585,16 +608,26 @@ schema 唔齊（舊 build）會 fallback `articles.json`。改 build.py 嗰段 i
 記住 index.js 嘅 `payloadIsComplete()` 檢查 `summary` + `sources` + `trending_topics`。
 兩頁 fetch 都改咗用 `cache: "no-cache"`（ETag 304），唔好加返 `?${Date.now()}`。
 
+欄位由 `src/index_projection.py` 嘅 `INDEX_FIELDS` 決定（writer 同 validator 共用）：
+**只放頁面真係讀嘅欄位**。2026-12-11 拎走冇頁讀嘅 provenance（`canonical_url`、
+`url_aliases`、publisher ids、`fetched_at`、`source_modified_at`、
+`translation_reason`、`title_translation_status`、`summary_evidence_status`），
+佢哋留喺 `articles.json`；index 由 4.85 MB／gzip 766 KB 降到 ~3 MB／~530 KB。
+`test_homepage_projection_only_carries_fields_a_page_reads` 守住：加欄位之前先有頁讀。
+`duplicate_count` 係特登保留嘅重複組 provenance。文章頁讀成份 `articles.json`，
+timeout 20 秒（慢速流動網絡）。
+
 ### 測試唔可以寫真 docs/data/
 
 `src/panel_digest.py` / `src/entity_digest.py` / `src/breaking_alert.py` / `src/keyword_alert.py`
+/ `src/source_health.py` / `src/ai_health.py`
 各自有 module-level 絕對輸出路徑（唔跟 `build.DATA_DIR`）。任何跑 `build.main()` 嘅 test
 必須 monkeypatch 晒呢啲路徑，否則 dry run 會改寫真數據（試過 wipe `panel_digests.json`；
 2026-07-20 `keyword_alert.VAULT_PATH`/`CONFIG_PATH` 都中過一次，見下）。
 
 ### 關鍵字監控：雙通道 + vault sync（`src/keyword_alert.py` / `src/fast_watch.py`）
 
-兩條 Telegram 通道，共用同一份關鍵字清單：
+兩條 ntfy 通道，共用同一份關鍵字清單：
 
 - **慢速**（`keyword_alert.py`）：隨主 build，比對全 source 嘅 title/summary/tags。
   ⚠️ **2026-07-22 起停用**——`build.py` 嘅 `SLOW_KEYWORD_ALERTS_ENABLED = False`；
@@ -674,22 +707,18 @@ Fetcher 攞到 0 篇但返 `error=None` → build 全綠、冇人知個 source �
 ⚠️ `source_health.json` **一定要入 `update.yml` 嘅 `stage_outputs()`**——唔 stage
 就每次 checkout 清零，24h 門檻永遠夠唔到，機制等於冇（同 `daily_brief.json` /
 `translated_content.json` 中過嘅伏一樣）。Test 要 monkeypatch `STATE_PATH` +
-`TELEGRAM_BOT_TOKEN`，見「測試唔可以寫真 docs/data/」。
+`NTFY_TOKEN`，見「測試唔可以寫真 docs/data/」。`ai_health.json` 同理。
 
 → 三次案例同點解門檻要 24h：[DESIGN-HISTORY.md](DESIGN-HISTORY.md#silent-zero)
 
-### GitHub cron 唔可靠：兩個 workflow 都要本機 dispatch 補位
+### GitHub cron 唔可靠：要有 dispatch 補位
 
 GitHub 對高頻 cron throttle 得好犀利——`fast-watch.yml` 寫住 `*/5`，實測真身係
-1.5–8 小時一次。兩個 workflow 而家都由本機 Task Scheduler 推：
-
-| Task | 頻率 | Script | Workflow |
-|---|---|---|---|
-| `rss-news-dispatch` | 20 分鐘 | `C:\actions-runner\dispatch-update.ps1` | `update.yml` |
-| `rss-news-fast-dispatch` | 5 分鐘 | `C:\actions-runner\dispatch-fast-watch.ps1` | `fast-watch.yml` |
-
-兩個 script 都有 race guard：見到有 run `queued`/`in_progress` 就唔 dispatch
-（第二個 dispatch 會 cancel 緊行緊嗰個）。
+1.5–8 小時一次。Windows 時代由本機 Task Scheduler（`rss-news-dispatch` 20 分鐘、
+`rss-news-fast-dispatch` 5 分鐘）用 `gh workflow run` 補位，script 有 race guard：
+見到有 run `queued`/`in_progress` 就唔 dispatch（第二個 dispatch 會 cancel 緊行緊
+嗰個）。⚠️ 搬去 Mac mini 之後本機補位點做未有記錄——`update.yml` 至少有 guardian
+（斷更 75 分鐘自動補 dispatch）兜底；改排程之前先喺 Mac mini 確認。
 
 `fast_watch.py` 本身會檢查 00:00–07:00 HKT 靜音時段，啟動同每次發送前都檢查，
 覆蓋手動 dispatch、排隊延遲同抓取期間跨午夜。被擋住嘅命中文章唔會標記已送。
@@ -732,7 +761,7 @@ generate 咗但冇出街：
 **`graph.json` 特登唔入 rail**，唔係漏咗：
 - top 12 連結有 8 條係「人物 ←→ 佢自己個地方」（天文台↔香港、特朗普↔美國），
   資訊量低
-- 48 KB，而首頁本身已經載 451 KB
+- 48 KB，而首頁 index 本身已經 ~3 MB（gzip ~530 KB）
 - force-directed 圖喺 320px 闊嘅欄基本上撳唔到（cytoscape 過 150 節點仲會 lag）
 
 ### 實體別名合併（`entity_digest.ENTITY_ALIASES`）
@@ -813,7 +842,7 @@ Desktop 唔受影響（兩截照樣一齊出）。
 | 入口 | 用喺邊 | 「咸」 |
 |---|---|---|
 | `from_simplified()` | `SIMPLIFIED_SOURCES`（cnBeta）嘅標題同內文 | 轉做「鹹」 |
-| `to_hk()` | MiniMax 譯文、AI 抽嘅實體名、Google Trends 熱字 | 保護 |
+| `to_hk()` | AI 譯文、AI 抽嘅實體名、Google Trends 熱字 | 保護 |
 
 `to_hk()` 只保護「咸」，其餘簡體漏網照掃（實測 M3 會出「湯告鲁斯」，
 仍然會變「湯告魯斯」）——**呢個先係佢存在嘅原因，唔好為咗保護而閹咗佢**。
@@ -846,10 +875,10 @@ noise）。留住係因為「用香港唔用台灣／大陸」本身有資訊量
   永遠唔可以轉成 skip。Browser fixture 用固定資料、封鎖 Service Worker。
 - `tools/check_sw_cache.py` 對 PR base 檢查 frontend asset 改動必須 bump SW CACHE。
 - `article-reading.js` 提供全文／摘要、速度、暫停／停止、離頁停止；瀏覽器朗讀
-  優先揀粵語 voice。MiniMax TTS 尚未接通，前端唔放 API key。
+  優先揀粵語 voice。冇接雲端 TTS，前端唔放 API key。
 - 正文 key_sentences 逐字配對，支援跨 inline markup，用 DOM text nodes 包 mark，
   唔改原有字句／HTML 結構；無匹配就唔顯示重點開關。
-- Failure Telegram 只喺 API `ok` 後寫 failure state；發送失敗保留原狀，下次再試。
+- Failure 通知（ntfy）只喺 server 確認收到後寫 failure state；發送失敗保留原狀，下次再試。
 
 - PR code gate 用固定 fixture；現有 `docs/data` 另跑 advisory 檢查，失敗會 warning
   同寫 job summary。正式 `update.yml` 仍然完整跑所有測試，資料問題照樣報紅。
@@ -863,7 +892,7 @@ header plus an RSS Accept header. The legacy browser header reproduced 403/406
 on the Mac; identified public-feed requests returned entries. This is a static
 request policy, not a retry after denial. WeekendHK has a 30s request budget
 inside the existing 75s feed cap. Empty RSS documents report an explicit error.
-Production Windows availability still requires validation after deployment.
+Production availability is validated on the current (Mac mini) publisher.
 
 Article HTTP 401/403/406/429/451 and challenge pages stop scraping, record
 `scrape_error`, and retain RSS/minimal content. Do not switch clients to bypass
@@ -967,8 +996,8 @@ and protocol allowlists. TLS verification failures never retry insecurely.
 
 Feed health reports fresh observations independently of retained article history,
 including feed identity/URL. Validated HTTP 304 is a successful observation.
-Guardian and update failure notifications acknowledge delivery only after Telegram
-returns ok; failed delivery stays pending for retry. Tests mock notifications.
+Guardian and update failure notifications acknowledge delivery only after ntfy
+acknowledges the message; failed delivery stays pending for retry. Tests mock notifications.
 
 The push worker accepts known HTTPS browser push providers only, validates stored
 subscriptions again before sending, rejects redirects and bounds request size,
@@ -986,8 +1015,8 @@ strict distributed rate limits require separately approved infrastructure.
 - Homepage index includes `sentiment`; browser regression uses the actual writer
   projection. Mutable content sidecars are network-first with offline fallback.
 - Embedding cancellation kills/drains/reaps the child; timeout/nonzero exit must
-  mark the optional stage failed. Daily brief generation and Telegram delivery
-  acknowledgements are separate; saved pending text retries without paid AI.
+  mark the optional stage failed. (The daily brief and its Telegram delivery were
+  retired; `daily_brief.py` no longer exists.)
 - Graph refs are complete for accurate time-window counts. Explicit start dates
   can normalize safely; ranges/conflicts stay uncertain and event merging remains
   conservative. Native TTS diagnostics report error/voice; unavailable voice gets
