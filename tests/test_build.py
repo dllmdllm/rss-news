@@ -610,6 +610,9 @@ def test_main_dry_run_writes_expected_artifacts(tmp_path, monkeypatch):
     import src.source_health as source_health
     monkeypatch.setattr(source_health, "STATE_PATH", data_dir / "source_health.json")
     monkeypatch.setattr(source_health, "NTFY_TOKEN", "")
+    import src.ai_health as ai_health
+    monkeypatch.setattr(ai_health, "STATE_PATH", data_dir / "ai_health.json")
+    monkeypatch.setattr(ai_health, "NTFY_TOKEN", "")
 
     # media QA 會真打網絡兼可能推 ntfy——dry run 一定要 stub 走，
     # 唔係測試會嘥錢兼真係出 message。
@@ -671,11 +674,13 @@ def _isolate_core(monkeypatch, tmp_path):
     monkeypatch.setattr(build, '_load_old_articles', lambda: [])
     monkeypatch.setattr(build, '_tlog', lambda *a: None)
     monkeypatch.setattr(build, 'sync_watch_keywords_from_vault', lambda: None)
+    monkeypatch.setattr(build, 'ai_gate', lambda **k: '')
     async def noop(*a, **k):
         pass
     for name in ['sync_trending_keywords', 'retranslate_english_titles', 'translate_english_content',
                  'generate_panel_digests', 'compute_embeddings', 'send_breaking_alerts',
-                 'send_keyword_alerts', 'check_source_health', 'generate_entity_digests', 'run_media_qa', 'notify_media_qa']:
+                 'send_keyword_alerts', 'check_source_health', 'check_ai_health', 'generate_entity_digests',
+                 'run_media_qa', 'notify_media_qa']:
         monkeypatch.setattr(build, name, noop)
     async def fetch():
         return [_article('partial', '<p>完整內文</p>')], {'Test source': {'category':'Test', 'count':1}}

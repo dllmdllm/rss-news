@@ -118,7 +118,7 @@ def test_input_bound_published_partial_repairs_missing_cache_without_generation(
     asyncio.run(analyse._apply_results([row], [generate(obj)], {}, asyncio.Lock(), [0]))
     expected = row['summary']; cache = tmp_path/'analyses.json'
     monkeypatch.setattr(analyse, 'CACHE_PATH', cache)
-    monkeypatch.setattr(analyse, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(analyse, 'LLM_API_KEY', 'offline-mock')
     async def forbidden(*args): pytest.fail('published partial must repair cache before admission')
     monkeypatch.setattr(analyse, '_analyse_batch', forbidden)
     asyncio.run(analyse.analyse_all([row]))
@@ -132,7 +132,7 @@ def test_partial_cache_survives_cancellation_and_reuses_exact_input(tmp_path, mo
     obj = complete(); obj['summary_points'].pop()
     cache = tmp_path/'analyses.json'
     monkeypatch.setattr(analyse, 'CACHE_PATH', cache)
-    monkeypatch.setattr(analyse, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(analyse, 'LLM_API_KEY', 'offline-mock')
     async def cancel_at_deadline():
         entered = asyncio.Event()
         async def interrupted(session, batch, sem, records, lock, counter):

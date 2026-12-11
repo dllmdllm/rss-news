@@ -135,7 +135,7 @@ def test_prompt_migration_preserves_unchanged_old_summary_and_cache(tmp_path, mo
                input_hash=analyse.analysis_input_hash(current, version=old_version))
     path = tmp_path/'analyses.json'; path.write_text(json.dumps({'a': old}), encoding='utf-8')
     monkeypatch.setattr(analyse, 'CACHE_PATH', path)
-    monkeypatch.setattr(analyse, 'MINIMAX_API_KEY', 'offline-mock' if key_enabled else '')
+    monkeypatch.setattr(analyse, 'LLM_API_KEY', 'offline-mock' if key_enabled else '')
     monkeypatch.setattr(analyse, 'legacy_source_limit', lambda source: 0)
     current.update(summary=old['summary'], analysis_version=old_version, analysis_input_hash=old['input_hash'])
     asyncio.run(analyse.analyse_all([current]))
@@ -148,7 +148,7 @@ def test_corrected_input_cannot_reuse_old_prompt_summary(tmp_path, monkeypatch):
     current = article(); old_version = 'p-0123456789ab'
     current.update(summary='・舊資料摘要', analysis_version=old_version,
         analysis_input_hash=analyse.analysis_input_hash(dict(current, title='舊標題'), version=old_version))
-    monkeypatch.setattr(analyse, 'MINIMAX_API_KEY', '')
+    monkeypatch.setattr(analyse, 'LLM_API_KEY', '')
     asyncio.run(analyse.analyse_all([current]))
     assert current['summary'] == '' and 'summary_points' not in current
 

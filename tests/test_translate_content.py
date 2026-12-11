@@ -23,7 +23,7 @@ def _article(**overrides):
 def test_translation_rebinds_checked_body_before_serialization(monkeypatch, tmp_path, cached):
     from src.article_evidence import bind_current_body_hash
     import build
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path / 'translations.json')
     monkeypatch.setattr(build, 'CONTENT_DIR', tmp_path / 'content')
     row = _article(content='<p>Original source paragraph.</p>')
@@ -48,7 +48,7 @@ def test_translation_rebinds_checked_body_before_serialization(monkeypatch, tmp_
 
 
 def test_translation_never_rebinds_corrupt_current_body(monkeypatch, tmp_path):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path / 'translations.json')
     row = _article(content_hash='0' * 64)
     original = dict(row)
@@ -62,7 +62,7 @@ def test_translation_never_rebinds_corrupt_current_body(monkeypatch, tmp_path):
 
 def test_marker_cleanup_rebinds_hash_even_when_provider_disabled(monkeypatch):
     from src.article_evidence import bind_current_body_hash
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', '')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', '')
     row = _article(id='f7bef5e0ede8', content='<p>[0] 第一段。</p><p>[1] 第二段。</p><p>[2] 第三段。</p>')
     bind_current_body_hash(row)
     before = row['content_hash']
@@ -72,7 +72,7 @@ def test_marker_cleanup_rebinds_hash_even_when_provider_disabled(monkeypatch):
 
 
 def test_confirmed_numbered_cache_never_falls_through_to_paid_refresh(monkeypatch):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'test-key')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'test-key')
     content='<p>[0] 第一段。</p><p>[1] 第二段。</p><p>[2] 第三段。</p>'
     article=_article(id='f7bef5e0ede8',content=content)
     texts=[t.get_text(' ',strip=True)for t in TC._translation_units(content)[1]]
@@ -93,7 +93,7 @@ def test_extract_paragraphs_skips_image_bearing_tags():
 
 
 def test_translate_english_content_replaces_text_preserves_images(monkeypatch):
-    monkeypatch.setattr(TC, "MINIMAX_API_KEY", "test-key")
+    monkeypatch.setattr(TC, "LLM_API_KEY", "test-key")
 
     async def fake_post_messages(session, **kwargs):
         assert "First paragraph." in kwargs["user_text"]
@@ -129,7 +129,7 @@ def test_extract_paragraphs_excludes_but_does_not_truncate_long_paragraphs():
 
 
 def test_translate_english_content_leaves_overlong_paragraph_untranslated(monkeypatch):
-    monkeypatch.setattr(TC, "MINIMAX_API_KEY", "test-key")
+    monkeypatch.setattr(TC, "LLM_API_KEY", "test-key")
 
     async def fake_post_messages(session, **kwargs):
         return json.dumps(["第一段。"]), {}, 200
@@ -148,7 +148,7 @@ def test_translate_english_content_leaves_overlong_paragraph_untranslated(monkey
 
 
 def test_translate_article_retries_on_raw_exception(monkeypatch):
-    monkeypatch.setattr(TC, "MINIMAX_API_KEY", "test-key")
+    monkeypatch.setattr(TC, "LLM_API_KEY", "test-key")
     monkeypatch.setattr(TC, "TRANSLATE_BACKOFF_BUDGET", 0.0)
     call_count = {"n": 0}
 
@@ -170,7 +170,7 @@ def test_translate_article_retries_on_raw_exception(monkeypatch):
 
 
 def test_translate_english_content_skips_non_english_sources(monkeypatch):
-    monkeypatch.setattr(TC, "MINIMAX_API_KEY", "test-key")
+    monkeypatch.setattr(TC, "LLM_API_KEY", "test-key")
 
     async def fail_post_messages(*args, **kwargs):
         raise AssertionError("should not translate non-English sources")
@@ -186,7 +186,7 @@ def test_translate_english_content_skips_non_english_sources(monkeypatch):
 
 
 def test_translate_english_content_noop_without_api_key(monkeypatch):
-    monkeypatch.setattr(TC, "MINIMAX_API_KEY", "")
+    monkeypatch.setattr(TC, "LLM_API_KEY", "")
 
     async def fail_post_messages(*args, **kwargs):
         raise AssertionError("should not call API without a key")
@@ -200,7 +200,7 @@ def test_translate_english_content_noop_without_api_key(monkeypatch):
 
 
 def test_translate_english_content_uses_cache_on_second_run(monkeypatch):
-    monkeypatch.setattr(TC, "MINIMAX_API_KEY", "test-key")
+    monkeypatch.setattr(TC, "LLM_API_KEY", "test-key")
     call_count = {"n": 0}
 
     async def fake_post_messages(session, **kwargs):
@@ -224,7 +224,7 @@ def test_translate_english_content_uses_cache_on_second_run(monkeypatch):
 
 
 def test_translate_english_content_retranslates_when_source_text_changes(monkeypatch):
-    monkeypatch.setattr(TC, "MINIMAX_API_KEY", "test-key")
+    monkeypatch.setattr(TC, "LLM_API_KEY", "test-key")
     call_count = {"n": 0}
 
     async def fake_post_messages(session, **kwargs):
@@ -246,7 +246,7 @@ def test_translate_english_content_retranslates_when_source_text_changes(monkeyp
 
 
 def test_translation_cache_keeps_new_rss_images_without_api_call(monkeypatch):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'fake-key')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'fake-key')
     texts = ['First paragraph.', 'Second paragraph.']
     cache = {'eng1':{'version':TC.TRANSLATE_VERSION,'source_hash':TC._source_hash(texts),'content':'<p>第一段。</p><p>第二段。</p>'}}
     monkeypatch.setattr(TC, 'load_cache', lambda: cache)
@@ -260,7 +260,7 @@ def test_translation_cache_keeps_new_rss_images_without_api_call(monkeypatch):
 
 
 def test_nested_legacy_translation_cache_preserves_media_without_request(monkeypatch):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'fake-key')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'fake-key')
     content = '<blockquote><p>Nested paragraph.</p></blockquote><img src="https://example.com/new.jpg"><p>Second.</p>'
     _, tags = TC.extract_paragraphs(content)
     cache = {'eng1': {'version': TC.TRANSLATE_VERSION,
@@ -278,7 +278,7 @@ def test_nested_legacy_translation_cache_preserves_media_without_request(monkeyp
 
 
 def test_retained_translation_is_not_translated_again(monkeypatch):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'test-key')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'test-key')
     saved = {}
     monkeypatch.setattr(TC, 'load_cache', lambda: saved)
     monkeypatch.setattr(TC, 'save_cache', lambda cache: saved.update(cache))
@@ -305,7 +305,7 @@ def test_retained_translation_is_not_translated_again(monkeypatch):
 
 def test_translation_preserves_nested_blocks_inline_markup_and_cache(monkeypatch):
     from bs4 import BeautifulSoup
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'fake-key')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'fake-key')
     store = {}
     monkeypatch.setattr(TC, 'load_cache', lambda: dict(store))
     monkeypatch.setattr(TC, 'save_cache', lambda cache: store.update(cache))
@@ -345,7 +345,7 @@ def test_translation_units_include_list_parent_text_once():
 
 @pytest.mark.parametrize('completed_count', [1, 4])
 def test_cancelled_stage_flushes_completed_tail_and_next_cycle_reuses_it(monkeypatch, tmp_path, completed_count):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path/'translations.json')
     calls = []
 
@@ -401,7 +401,7 @@ def test_cancelled_stage_flushes_completed_tail_and_next_cycle_reuses_it(monkeyp
 
 
 def test_cancelled_stage_never_checkpoints_unfinished_article(monkeypatch, tmp_path):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path/'translations.json')
 
     async def run():
@@ -430,7 +430,7 @@ def test_cancelled_stage_never_checkpoints_unfinished_article(monkeypatch, tmp_p
 
 
 def test_individual_failure_reports_failed_without_caching_or_replacing_source(monkeypatch, tmp_path):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path/'translations.json')
     async def fake_post(*args, **kwargs):
         return '', {'type':'invalid_request_error'}, 400
@@ -447,7 +447,7 @@ def test_individual_failure_reports_failed_without_caching_or_replacing_source(m
 
 
 def test_invalid_translation_output_is_failed_instead_of_successful_step(monkeypatch, tmp_path):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path/'translations.json')
     monkeypatch.setattr(TC, 'TRANSLATE_MAX_ATTEMPTS', 1)
     async def fake_post(*args, **kwargs):
@@ -461,7 +461,7 @@ def test_invalid_translation_output_is_failed_instead_of_successful_step(monkeyp
 
 
 def test_long_article_is_deferred_whole_without_provider_request(monkeypatch, tmp_path):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path/'translations.json')
     async def forbidden(*args, **kwargs):
         raise AssertionError('oversized article must not create a paid request')
@@ -476,7 +476,7 @@ def test_long_article_is_deferred_whole_without_provider_request(monkeypatch, tm
 
 
 def test_valid_long_translation_cache_precedes_input_and_collection_budget(monkeypatch):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     content = ''.join('<p>'+('English text. '*80)+'</p>' for _ in range(10))+'<img src="https://example.com/new.jpg">'
     texts = [t.get_text(' ',strip=True) for t in TC._translation_units(content)[1]]
     cached = {'eng1':{'version':TC.TRANSLATE_VERSION,'source_hash':TC._source_hash(texts),'content':'<p>已翻譯。</p>'*10}}
@@ -490,7 +490,7 @@ def test_valid_long_translation_cache_precedes_input_and_collection_budget(monke
 
 
 def test_collection_budget_preserves_uncached_source_and_reports_deferral(monkeypatch, tmp_path):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path/'translations.json')
     async def forbidden(*args, **kwargs): raise AssertionError('collection cannot expand paid translation quota')
     monkeypatch.setattr(TC, 'post_messages', forbidden)
@@ -502,7 +502,7 @@ def test_collection_budget_preserves_uncached_source_and_reports_deferral(monkey
 
 
 def test_guarded_untranslated_source_blocks_keep_partial_status(monkeypatch, tmp_path):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path/'translations.json')
     async def fake_post(*args, **kwargs): return json.dumps(['已翻譯。']), {}, 200
     monkeypatch.setattr(TC, 'post_messages', fake_post)
@@ -515,7 +515,7 @@ def test_guarded_untranslated_source_blocks_keep_partial_status(monkeypatch, tmp
 
 
 def test_source_paid_limit_counts_only_uncached_admitted_jobs_and_backlog_advances(monkeypatch, tmp_path):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path/'translations.json')
     monkeypatch.setattr(TC, 'legacy_source_limit', lambda source: 2)
     cached_original = _article(id='cached',content='<p>Previously translated source.</p>')
@@ -551,7 +551,7 @@ def test_source_paid_limit_counts_only_uncached_admitted_jobs_and_backlog_advanc
 
 @pytest.mark.parametrize('values', [[None, '第二段。'], ['', '第二段。'], ['第一段。', {'text':'第二段。'}]])
 def test_missing_or_nontext_translation_units_never_create_completed_checkpoint(monkeypatch, tmp_path, values):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path/'translations.json')
     monkeypatch.setattr(TC, 'TRANSLATE_MAX_ATTEMPTS', 1)
     async def fake_post(*args, **kwargs): return json.dumps(values), {}, 200
@@ -565,7 +565,7 @@ def test_missing_or_nontext_translation_units_never_create_completed_checkpoint(
 
 
 def test_partial_provider_failure_does_not_hide_behind_successful_sibling(monkeypatch, tmp_path):
-    monkeypatch.setattr(TC, 'MINIMAX_API_KEY', 'offline-mock')
+    monkeypatch.setattr(TC, 'LLM_API_KEY', 'offline-mock')
     monkeypatch.setattr(TC, 'CACHE_PATH', tmp_path/'translations.json')
     async def fake_post(*args, **kwargs):
         if 'Failure article.' in kwargs['user_text']:

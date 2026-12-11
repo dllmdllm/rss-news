@@ -85,7 +85,7 @@ def test_complete_label_runtime_is_persisted_without_an_inference_call(monkeypat
     cached={**row,'input_hash':row['analysis_input_hash'],'version':row['analysis_version']}
     cachefile.write_text(json.dumps({row['id']:cached}),encoding='utf-8')
     monkeypatch.setattr(analyse,'CACHE_PATH',cachefile)
-    monkeypatch.setattr(analyse,'MINIMAX_API_KEY','offline-test-only')
+    monkeypatch.setattr(analyse,'LLM_API_KEY','offline-test-only')
     async def forbidden(*args,**kwargs): pytest.fail('paid request forbidden')
     monkeypatch.setattr(analyse,'_analyse_batch',forbidden)
     oldtext=row['summary']; asyncio.run(analyse.analyse_all([row]))
@@ -146,7 +146,7 @@ def test_boilerplate_and_withdrawal_never_admit_paid_analysis(monkeypatch,tmp_pa
     cachefile=tmp_path/'cache.json'
     cached={**row,'input_hash':row['analysis_input_hash'],'version':row['analysis_version']}
     cachefile.write_text(json.dumps({row['id']:cached}),encoding='utf-8')
-    monkeypatch.setattr(analyse,'CACHE_PATH',cachefile); monkeypatch.setattr(analyse,'MINIMAX_API_KEY','offline-test-only')
+    monkeypatch.setattr(analyse,'CACHE_PATH',cachefile); monkeypatch.setattr(analyse,'LLM_API_KEY','offline-test-only')
     async def forbidden(*args,**kwargs): pytest.fail('paid analysis forbidden')
     monkeypatch.setattr(analyse,'_analyse_batch',forbidden)
     asyncio.run(analyse.analyse_all([row]))

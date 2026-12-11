@@ -20,9 +20,10 @@ from src.summary_recovery import complete_metadata
 from src.analysis_statistics import CURRENT, RESPONSE_METADATA, count
 from src import analysis_diagnostics as diagnostic
 
-from src.minimax_client import (
-    MINIMAX_API_KEY,
-    MINIMAX_MODEL,
+from src.llm_client import (
+    LLM_API_KEY,
+    LLM_MODEL,
+    circuit_open,
     post_messages,
     should_retry as _should_retry,
 )
@@ -66,7 +67,7 @@ SYSTEM_PROMPT = (
 
 # Derive version from the prompt hash so the cache auto-invalidates whenever
 # SYSTEM_PROMPT changes — no manual bump needed.
-ANALYSIS_VERSION = "p-" + hashlib.sha256((SYSTEM_PROMPT + MINIMAX_MODEL + EVENT_DATE_VERSION + str(SUMMARY_FORMAT)).encode("utf-8")).hexdigest()[:12]
+ANALYSIS_VERSION = "p-" + hashlib.sha256((SYSTEM_PROMPT + LLM_MODEL + EVENT_DATE_VERSION + str(SUMMARY_FORMAT)).encode("utf-8")).hexdigest()[:12]
 
 _BAD_SUMMARY_PHRASES = (
     "單一字串",
@@ -100,7 +101,7 @@ def save_cache(cache: dict):
 
 
 # Cap each article body fed into the analyse prompt. Five articles per batch
-# at this ceiling keeps the user-message under ~12k tokens, well below MiniMax's
+# at this ceiling keeps the user-message under ~12k tokens, well below the provider's
 # context budget after SYSTEM_PROMPT + JSON-schema response is accounted for.
 _MAX_PROMPT_CHARS = 2000
 SUMMARY_FIELDS = ('summary_points', 'summary_format', 'summary_status')
@@ -852,7 +853,7 @@ async def _analyse_batch(
     # released here, so each fallback call re-acquires it independently — and
     # they can run in parallel up to ANALYSE_CONCURRENCY.
     fallback = [a for a in batch if a["id"] not in applied_ids]
-    if fallback:
+    if fallback and not circuit_open():
         await asyncio.gather(*(
             _analyse_one(session, a, sem, cache, save_lock, counter)
             for a in fallback
@@ -915,8 +916,8 @@ def _fair_candidates(candidates):
 
 
 async def analyse_all(articles: list) -> list:
-    if not MINIMAX_API_KEY:
-        print("[analyse] Skipped — set MINIMAX_API_KEY")
+    if not LLM_API_KEY:
+        print("[analyse] Skipped — set OPENAI_API_KEY")
         for article in articles:
             original = article.pop('_unit_marker_repair_from', None)
             if original and article.get('analysis_input_hash') == analysis_input_hash(dict(article, content=original)):
@@ -1061,7 +1062,9 @@ async def analyse_all(articles: list) -> list:
         async with aiohttp.ClientSession() as session:
             queue = deque(batches)
             async def worker():
-                while queue:
+                # A quota/billing/auth failure cannot recover inside this build:
+                # stop taking batches instead of spending the stage deadline.
+                while queue and not circuit_open():
                     batch = queue.popleft()
                     try:
                         await _analyse_batch(session, batch, sem, cache, save_lock, counter)

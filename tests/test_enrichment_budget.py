@@ -15,7 +15,7 @@ def rows(count=5):
 
 def test_analysis_budget_counts_only_uncached_jobs_and_advances_backlog(monkeypatch):
     store, requested = {}, []
-    monkeypatch.setattr(analyse, 'MINIMAX_API_KEY', 'offline-fake')
+    monkeypatch.setattr(analyse, 'LLM_API_KEY', 'offline-fake')
     monkeypatch.setattr(analyse, 'legacy_source_limit', lambda source: 2)
     monkeypatch.setattr(analyse, 'load_cache', lambda: copy.deepcopy(store))
     monkeypatch.setattr(analyse, 'save_cache', lambda value: (store.clear(), store.update(copy.deepcopy(value))))
@@ -47,7 +47,7 @@ def test_legacy_budgets_are_not_changed_by_expanded_collection():
 
 
 def test_metadata_only_fallback_defers_ai_without_spending(monkeypatch):
-    monkeypatch.setattr(analyse, 'MINIMAX_API_KEY', 'offline-fake')
+    monkeypatch.setattr(analyse, 'LLM_API_KEY', 'offline-fake')
     monkeypatch.setattr(analyse, 'load_cache', lambda: {})
     monkeypatch.setattr(analyse, 'save_cache', lambda value: None)
     async def forbidden(*args, **kwargs):

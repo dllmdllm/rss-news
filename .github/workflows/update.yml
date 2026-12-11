@@ -78,12 +78,13 @@ jobs:
         # Fail fast (~5s) instead of after a 12-min fetch. Catches:
         #   - a requirement that pip-installed but won't import (binary wheel
         #     mismatch, missing C runtime, partial cache corruption)
-        #   - MiniMax endpoint TCP:443 unreachable (DNS or firewall)
+        #   - AI endpoint (api.openai.com, src/llm_client.py) TCP:443
+        #     unreachable (DNS or firewall)
         # macOS port: the TCP probe is a Python socket instead of the
         # PowerShell/.NET TcpClient probe; same host, port and 5s budget.
         run: |
           python -c "import aiohttp, feedparser, trafilatura, dotenv, zhconv, cloudscraper, bs4, sentence_transformers; print('imports OK')"
-          python -c "import socket; s = socket.create_connection(('api.minimax.io', 443), timeout=5); s.close(); print('minimax tcp:443 OK')"
+          python -c "import socket; s = socket.create_connection(('api.openai.com', 443), timeout=5); s.close(); print('openai tcp:443 OK')"
 
       - name: Retain prior public site
         # Only tracked docs are archived; no env, credentials or local reader
@@ -95,7 +96,7 @@ jobs:
         # publisher uses installed Python/Node and never calls paid providers.
         run: python -m pytest tests --ignore=tests/test_data_quality.py --ignore=tests/test_browser_smoke.py --ignore=tests/test_reader_mobile.py --ignore=tests/test_event_browser.py --ignore=tests/test_evidence_browser.py -q -rs
         env:
-          MINIMAX_API_KEY: ''
+          OPENAI_API_KEY: ''
           NTFY_TOKEN: ''
           WORKER_URL: ''
           NOTIFY_SECRET: ''
@@ -116,7 +117,7 @@ jobs:
           python tools/verify_publication.py --result "$RUNNER_TEMP/rss-news-prior-publication-${{ github.run_id }}.json" \
             || echo "::warning::prior-publication verification failed - continuing to fetch anyway (gate downgraded 2026-11-09)"
         env:
-          MINIMAX_API_KEY: ''
+          OPENAI_API_KEY: ''
           NTFY_TOKEN: ''
           WORKER_URL: ''
           NOTIFY_SECRET: ''
@@ -149,8 +150,8 @@ jobs:
           fi
           exit "$code"
         env:
-          MINIMAX_API_KEY:      ${{ secrets.MINIMAX_API_KEY }}
-          MINIMAX_MODEL:        ${{ secrets.MINIMAX_MODEL }}
+          OPENAI_API_KEY:       ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL:         ${{ secrets.OPENAI_MODEL }}
           NTFY_URL:             "https://oracle-vpn.tailed0df.ts.net:8447"
           NTFY_TOKEN:           ${{ secrets.NTFY_TOKEN }}
           NTFY_TOPIC:           "news-rss"
@@ -163,7 +164,7 @@ jobs:
           python tools/check_media_inventory.py docs || exit $?
           python -m pytest tests/test_data_quality.py -q
         env:
-          MINIMAX_API_KEY: ''
+          OPENAI_API_KEY: ''
           NTFY_TOKEN: ''
 
       - name: Commit & push if changed
@@ -216,6 +217,9 @@ jobs:
             # 唔 stage 就每次 checkout 清零，24 小時嘅斷更門檻永遠夠唔到，
             # 等於成個偵測機制失效。
             git add docs/data/source_health.json 2>/dev/null || true
+            # ai_health.json 同理——記住 AI 由幾時開始失敗同上次幾時通知，
+            # 唔 stage 就每個 build 都當第一次，提醒同恢復通知都會亂。
+            git add docs/data/ai_health.json 2>/dev/null || true
             git add docs/data/media_qa.json 2>/dev/null || true
           }
 
@@ -286,7 +290,7 @@ jobs:
           python tools/verify_publication.py --revision "${{ steps.publication.outputs.revision }}" --result "$RUNNER_TEMP/rss-news-publication-check-${{ github.run_id }}.json" \
             || echo "::warning::public Pages verification did not confirm the new revision yet (warn-only since 2026-11-09)"
         env:
-          MINIMAX_API_KEY: ''
+          OPENAI_API_KEY: ''
           NTFY_TOKEN: ''
           WORKER_URL: ''
           NOTIFY_SECRET: ''

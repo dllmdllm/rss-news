@@ -66,6 +66,9 @@ from src.embed import compute_embeddings
 from src.breaking_alert import send_breaking_alerts
 from src.keyword_alert import send_keyword_alerts, sync_watch_keywords_from_vault
 from src.source_health import check_source_health
+from src.ai_health import check_ai_health, gate as ai_gate, observe as observe_ai_health
+from src.llm_client import (LLM_API_KEY, circuit_reason as llm_circuit_reason,
+                            open_circuit as open_llm_circuit, provider_fingerprint)
 from src.media_fields import repair_thumbnail, repair_inline_images
 from src.media_qa import inventory as media_inventory, run_media_qa, notify_media_qa
 from src.trends_watch import sync_trending_keywords
@@ -1187,6 +1190,14 @@ async def main():
     old_articles = _load_old_articles()
     articles = None
     source_stats = {}
+    analysis_counts = {"attempted": 0, "applied": 0}
+    # Before the first AI call (title translation runs inside fetch): after a
+    # quota/auth/region refusal, skip AI until the hourly probe is due.
+    ai_provider = provider_fingerprint()
+    ai_skipped = ai_gate(now=datetime.now(timezone.utc), provider=ai_provider) if LLM_API_KEY else ""
+    if ai_skipped:
+        open_llm_circuit(ai_skipped)
+        _tlog(f"AI skipped until the hourly probe: {ai_skipped}")
 
     async def core_step(factory, limit):
         remaining = CORE_BUDGET_SECONDS - (time.monotonic() - t0)
@@ -1315,7 +1326,10 @@ async def main():
                 _tlog("analyse timed out — using partial")
                 _ensure_analysis_defaults(articles)
                 mark_step("analyse", ok=False, error="timeout", seconds=time.monotonic() - t, statistics=stats.snapshot())
-            print('[analyse-statistics] ' + json.dumps(stats.snapshot(), sort_keys=True))
+            snapshot = stats.snapshot()
+            analysis_counts = {"attempted": snapshot["requests"]["attempted"],
+                               "applied": snapshot["results"]["applied"]}
+            print('[analyse-statistics] ' + json.dumps(snapshot, sort_keys=True))
         _tlog(f"analyse done {time.monotonic()-t:.1f}s")
 
         _tlog("save_json start")
@@ -1409,6 +1423,20 @@ async def main():
         _tlog(f"entity_digest: {exc!r}")
         mark_step("entity_digest", ok=False, error=repr(exc), seconds=time.monotonic() - t)
     _tlog(f"entity_digest done {time.monotonic()-t:.1f}s — total {time.monotonic()-t0:.1f}s")
+
+    # AI provider health runs after the last AI stage, so a quota/auth failure
+    # in any of them (the client's circuit is process-wide) is reported. The
+    # reason is a short machine code, never provider text.
+    t = time.monotonic()
+    observation = observe_ai_health(configured=bool(LLM_API_KEY), circuit_reason=llm_circuit_reason(),
+                                    probed=not ai_skipped, provider=ai_provider, **analysis_counts)
+    try:
+        await asyncio.wait_for(check_ai_health(observation), timeout=30)
+        mark_step("ai_health", ok=observation["ok"], seconds=time.monotonic() - t,
+                  **({"reason": observation["reason"]} if observation["reason"] else {}))
+    except Exception as exc:
+        _tlog(f"ai_health: {exc!r}")
+        mark_step("ai_health", ok=False, error=repr(exc), seconds=time.monotonic() - t)
     _write_build_status(build_status)
 
 

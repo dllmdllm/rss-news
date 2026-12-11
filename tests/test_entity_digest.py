@@ -146,7 +146,7 @@ def test_entity_correction_invalidates_cached_summary_without_ai(monkeypatch, tm
     import asyncio
     import json
     monkeypatch.setattr(ED, 'OUTPUT_PATH', tmp_path / 'entities.json')
-    monkeypatch.setattr(ED, 'MINIMAX_API_KEY', '')
+    monkeypatch.setattr(ED, 'LLM_API_KEY', '')
     monkeypatch.setattr(ED, 'ENTITY_MIN_ARTICLES', 1)
     article = _article(title='Original', summary='Old summary', entities={'companies': ['Apple']})
     entity = ED.aggregate_entities([article])[0]

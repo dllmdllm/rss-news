@@ -88,7 +88,7 @@ RSS_FEEDS = [
     {"name": "HK01 娛樂",          "url": "https://web-data.api.hk01.com/v2/feed/zone/2",                          "category": "娛樂", "fetcher": "hk01"},
     {"name": "HK01 熱話",          "url": "https://web-data.api.hk01.com/v2/feed/zone/7",                          "category": "消閒", "fetcher": "hk01"},
     {"name": "HK01 深圳",          "url": "https://web-data.api.hk01.com/v2/feed/zone/25",                         "category": "消閒", "fetcher": "hk01"},
-    # 外媒 — 外國媒體原文（英文，標題同全文都會經 MiniMax 譯做香港繁體）。
+    # 外媒 — 外國媒體原文（英文，標題同全文都會經 AI（src/llm_client.py）譯做香港繁體）。
     # 同「國際」分開：國際係港媒寫嘅國際新聞，外媒係外國媒體自己嘅報道。
     # ⚠️ HuffPost 個 /section/front-page/feed 同 /section/style/feed 都係
     # HTTP 200 但 0 個 <item>（2026-07-30 實測）——揀 section 一定要真係數
@@ -116,8 +116,9 @@ SCRAPE_CONCURRENCY = 15
 # Sources that publish in Simplified Chinese — will be auto-converted to HK Traditional
 SIMPLIFIED_SOURCES = {"cnBeta"}
 
-# Sources that publish English titles/content. Titles are translated with MiniMax;
-# article bodies remain in the original language for speed and reliability.
+# Sources that publish English titles/content. Titles (src/fetch.py) and bodies
+# (src/translate_content.py, within the per-source budget) are translated by the
+# AI provider in src/llm_client.py; untranslated text keeps its original language.
 ENGLISH_SOURCES = {
     "9to5Mac",
     "The Collective HK",
