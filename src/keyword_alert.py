@@ -8,7 +8,7 @@ real-time. A genuine push-the-moment-it's-published webhook would need a
 separate always-on service watching the RSS feeds directly; this module
 deliberately doesn't attempt that.
 
-Purely rule-based (no MiniMax call) — keyword matching against
+Purely rule-based (no AI call) — keyword matching against
 title/summary/tags, zero extra AI cost.
 
 WATCH_KEYWORDS is user-editable via an Obsidian vault note (VAULT_PATH),

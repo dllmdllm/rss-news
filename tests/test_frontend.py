@@ -1661,3 +1661,63 @@ def test_source_health_ages_observations_without_discarding_history():
     """
     result = subprocess.run([_require_node(), '-e', script], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+def test_mood_bar_ignores_default_sentiment_of_unanalysed_articles():
+    # build 會將未分析文章補做 neutral；AI 停咗嗰陣條 bar 唔可以變 100% 中性。
+    node = _require_node()
+    source = (ROOT / "docs/js/index.js").read_text(encoding="utf-8")
+    js = "\n".join([
+        """
+        const state = { articles: [], sentiment: "" };
+        const MOOD_META = { negative:{label:"負面"}, neutral:{label:"中性"}, positive:{label:"正面"} };
+        const nodes = {};
+        function $(id){ return nodes[id] || (nodes[id] = { hidden: true, textContent: "", innerHTML: "" }); }
+        """,
+        _extract_js_function(source, "renderMood"),
+        """
+        renderMood([{sentiment:"neutral", analysis_status:"pending"},
+                    {sentiment:"neutral", analysis_status:"pending-budget"}]);
+        if (!$("moodBlock").hidden) throw new Error("unanalysed defaults must not show a mood bar");
+        renderMood([{sentiment:"negative", analysis_status:"available"},
+                    {sentiment:"neutral", analysis_status:"pending"}]);
+        if ($("moodCount").textContent !== "1 篇") throw new Error("bad total: " + $("moodCount").textContent);
+        renderMood([{sentiment:"neutral", analysis_status:"pending"}]);
+        if (!$("moodBlock").hidden) throw new Error("block must hide again when nothing is analysed");
+        """,
+    ])
+    result = subprocess.run([node, "-e", js], cwd=ROOT, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+
+
+def test_article_sentiment_chip_needs_a_real_analysis():
+    node = _require_node()
+    source = (ROOT / "docs/js/article.js").read_text(encoding="utf-8")
+    js = "\n".join([
+        'const SENTIMENT_META = { neutral: { emoji: "😐", label: "中性" } };',
+        _extract_js_function(source, "analysedSentiment"),
+        _extract_js_function(source, "sentimentChip"),
+        """
+        if (sentimentChip({sentiment: "neutral", analysis_status: "pending"})) throw new Error("pending shows chip");
+        if (!sentimentChip({sentiment: "neutral", analysis_status: "available"}).includes("中性")) throw new Error("missing chip");
+        """,
+    ])
+    result = subprocess.run([node, "-e", js], cwd=ROOT, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+
+
+def test_pending_summary_text_makes_no_promise():
+    source = (ROOT / "docs/js/common.js").read_text(encoding="utf-8")
+    assert "稍後補上" not in source
+
+
+def test_homepage_projection_only_carries_fields_a_page_reads():
+    from src.index_projection import INDEX_FIELDS
+    readers = "".join((ROOT / path).read_text(encoding="utf-8") for path in (
+        "docs/js/index.js", "docs/js/common.js", "docs/js/reader-updates.js", "docs/js/reader-state.js",
+        "docs/js/event-reading.js", "docs/js/source-evidence.js", "docs/js/summary-player.js",
+        "docs/js/story-groups.js", "docs/graph.html", "docs/entities.html", "docs/index.html"))
+    # duplicate_count is kept deliberately as duplicate-group provenance
+    # (test_build.test_save_index_preserves_duplicate_provenance).
+    unread = [field for field in INDEX_FIELDS if field not in readers and field != "duplicate_count"]
+    assert unread == [], f"index carries fields no page reads: {unread}"

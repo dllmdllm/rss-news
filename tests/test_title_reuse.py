@@ -41,7 +41,7 @@ def test_two_fresh_responses_reuse_translation_and_complete_analysis(monkeypatch
     async def read(*args,**kwargs): return 200,rss(),{'Last-Modified':'new-response'}
     async def translate(session,titles): calls.append(titles);return [A if len(calls)==1 else B]
     monkeypatch.setattr(fetch,'_read_feed_with_tls_fallback',read)
-    monkeypatch.setattr(fetch,'_translate_titles_minimax',translate)
+    monkeypatch.setattr(fetch,'_translate_titles_llm',translate)
     feed={'name':'9to5Mac','url':'https://9to5mac.com/feed/','category':'科技'}
     cutoff=datetime(2026,10,23,tzinfo=timezone.utc)
     first=asyncio.run(fetch._fetch_one(None,dict(feed),cutoff,{}))[0][0]
@@ -59,7 +59,7 @@ def test_two_fresh_responses_reuse_translation_and_complete_analysis(monkeypatch
     assert input_hash(second,analyse.ANALYSIS_VERSION)==first['analysis_input_hash']
     assert not analyse._needs_full_analysis(cached,second)
     cache=tmp_path/'cache.json';cache.write_text(json.dumps({second['id']:cached}),encoding='utf-8')
-    monkeypatch.setattr(analyse,'CACHE_PATH',cache);monkeypatch.setattr(analyse,'MINIMAX_API_KEY','offline-only')
+    monkeypatch.setattr(analyse,'CACHE_PATH',cache);monkeypatch.setattr(analyse,'LLM_API_KEY','offline-only')
     async def forbidden(*a,**kw): pytest.fail('stable source must not regenerate')
     monkeypatch.setattr(analyse,'_analyse_batch',forbidden)
     asyncio.run(analyse.analyse_all([second]))
@@ -110,7 +110,7 @@ def test_304_does_not_translate_and_retained_title_stays_bound(monkeypatch):
     async def forbidden(*a,**kw):pytest.fail('304 must not translate')
     monkeypatch.setattr(fetch,'_read_feed_with_tls_fallback',read)
     monkeypatch.setattr(fetch,'_materialized',lambda *a:True)
-    monkeypatch.setattr(fetch,'_translate_titles_minimax',forbidden)
+    monkeypatch.setattr(fetch,'_translate_titles_llm',forbidden)
     feed={'name':'9to5Mac','url':'https://9to5mac.com/feed/','category':'科技','_title_reuse':lookup(prior)}
     rows,error,unchanged=asyncio.run(fetch._fetch_one(None,feed,datetime(2026,10,23,tzinfo=timezone.utc),{}))
     assert unchanged and not rows and error is None
@@ -122,7 +122,7 @@ def test_cancelled_feed_preserves_cached_hit_but_never_binds_pending_translation
     async def read(*a,**kw):return 200,rss((RAW,'A second story')),{}
     async def stalled(*a,**kw):await asyncio.Event().wait()
     monkeypatch.setattr(fetch,'_read_feed_with_tls_fallback',read)
-    monkeypatch.setattr(fetch,'_translate_titles_minimax',stalled)
+    monkeypatch.setattr(fetch,'_translate_titles_llm',stalled)
     monkeypatch.setattr(fetch,'_PER_FEED_TIMEOUT',.02)
     feed={'name':'9to5Mac','url':'https://9to5mac.com/feed/','category':'科技','_title_reuse':lookup(prior)}
     rows,error,_=asyncio.run(fetch._fetch_one_capped(None,feed,datetime(2026,10,23,tzinfo=timezone.utc),{}))
@@ -131,11 +131,11 @@ def test_cancelled_feed_preserves_cached_hit_but_never_binds_pending_translation
 
 
 def test_cancelled_retranslation_keeps_completed_chunk_only(monkeypatch):
-    monkeypatch.setattr(fetch,'MINIMAX_API_KEY','offline-only')
+    monkeypatch.setattr(fetch,'LLM_API_KEY','offline-only')
     async def translate(session,titles):
         if titles[0]=='Story 10':await asyncio.Event().wait()
         return ['已完成譯題 '+t for t in titles]
-    monkeypatch.setattr(fetch,'_translate_titles_minimax',translate)
+    monkeypatch.setattr(fetch,'_translate_titles_llm',translate)
     rows=[row(id=str(i),title='Story '+str(i)) for i in range(11)]
     async def run():
         with pytest.raises(asyncio.TimeoutError):await asyncio.wait_for(fetch.retranslate_english_titles(rows),.03)

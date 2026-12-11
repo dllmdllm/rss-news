@@ -1412,6 +1412,27 @@ def _defer_body(article: dict) -> None:
     article["body_status"] = "pending-budget"
 
 
+def _settle_unfinished(article: dict) -> None:
+    """An admitted request that never finished. A retained verified body that
+    was only being refreshed stays available; a missing body is deferred."""
+    if _reusable_full_body(article):
+        article["body_status"] = "available"
+    else:
+        _defer_body(article)
+
+
+def _published_ts(article: dict) -> float:
+    # An undated row keeps its feed position ahead of dated ones (fetchers
+    # normally require a date, so this only orders fixtures and edge cases).
+    try:
+        dt = datetime.fromisoformat(str(article.get("date") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return float("inf")
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.timestamp()
+
+
 def _fallback_body_status(article: dict, *, failed: bool = False) -> None:
     article["body_status"] = ("failed" if failed or
                               (article.get("content_quality") or {}).get("fallback") == "minimal"
@@ -1425,12 +1446,14 @@ async def _scrape_one(
 ) -> dict:
     repair_thumbnail(article)
     classify_content(article)
-    # Only a full retained body is a free cache hit. A budget-deferred RSS
-    # fallback must remain eligible for a real body request in a later cycle.
-    if _reusable_full_body(article):
+    # Only a full retained body is a free cache hit, unless scrape_all admitted
+    # it for a refresh with slots left over. A budget-deferred RSS fallback
+    # must remain eligible for a real body request in a later cycle.
+    refresh = article.pop("_refresh_body", False)
+    if not refresh and _reusable_full_body(article):
         article["body_status"] = "available"
         return article
-    if _cached_access_failure(article):
+    if not refresh and _cached_access_failure(article):
         return article
     # An admitted request remains pending until its result is known. If the
     # shared stage budget cancels it, no old failed/partial label can make
@@ -1443,7 +1466,6 @@ async def _scrape_one(
                 article.pop("scrape_error", None)
                 if html:
                     article["fetched_at"] = datetime.now(timezone.utc).isoformat()
-                extra_headers = _extra_headers_for_url(article["url"])
 
                 if html and _is_blocked(html):
                     article["scrape_error"] = "access blocked"
@@ -1537,18 +1559,34 @@ async def _scrape_one(
 
 async def scrape_all(articles: list) -> list:
     results = list(articles)
-    # Prior deferred rows get the next slots even when newly published rows
-    # arrive before them. Cache hits consume no source request slot, and all
+    # Missing bodies take a source's slots first: rows deferred in an earlier
+    # cycle, then new rows, newest first within each group. Cache hits consume
+    # no slot. A retained verified body (build._hydrate_verified_bodies marks
+    # it) is refreshed only with slots left over, so re-listed articles never
+    # starve new ones: before 2026-12-11 every re-listed row re-entered this
+    # queue and am730's newest articles waited behind hundreds of them. All
     # source metadata remains in the original output order.
-    queue = []
+    queue, refresh = [], []
     for index, article in enumerate(articles):
         repair_thumbnail(article)
         classify_content(article)
+        denial = article.pop("_known_denial", None)
         if _reusable_full_body(article):
             article["body_status"] = "available"
+            if article.pop("_refresh_body", False):
+                refresh.append((index, article))
+        elif denial:
+            # The page refused an earlier request (build._carry_known_denials):
+            # serve the current RSS/API text again without asking the page.
+            fallback, error = denial
+            article["scrape_error"] = error
+            _rss_fallback_content(article, fallback=fallback, allow_minimal=True)
+            _fallback_body_status(article, failed=True)
         elif not _cached_access_failure(article):
+            article.pop("_refresh_body", None)
             queue.append((index, article))
-    queue.sort(key=lambda row: (row[1].get("body_status") != "pending-budget", row[0]))
+    queue.sort(key=lambda row: (row[1].get("body_status") != "pending-budget", -_published_ts(row[1]), row[0]))
+    refresh.sort(key=lambda row: (-_published_ts(row[1]), row[0]))
     admitted, counts = [], {}
     for index, article in queue:
         source = article.get("source", "")
@@ -1557,6 +1595,13 @@ async def scrape_all(articles: list) -> list:
             continue
         counts[source] = counts.get(source, 0) + 1
         article["body_status"] = "pending-budget"
+        admitted.append((index, article))
+    for index, article in refresh:
+        source = article.get("source", "")
+        if counts.get(source, 0) >= legacy_source_limit(source):
+            continue
+        counts[source] = counts.get(source, 0) + 1
+        article["_refresh_body"] = True
         admitted.append((index, article))
 
     if not admitted:
@@ -1582,15 +1627,16 @@ async def scrape_all(articles: list) -> list:
             print("[scrape] timeout — using partial results")
             for _, article in admitted:
                 if article.get("body_status") not in {"available", "partial", "failed"}:
-                    _defer_body(article)
+                    _settle_unfinished(article)
         finally:
             for task in tasks:
                 if not task.done():
                     task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
             for _, article in admitted:
+                article.pop("_refresh_body", None)
                 if article.get("body_status") == "pending-budget":
-                    _defer_body(article)
+                    _settle_unfinished(article)
     scraped = sum(1 for a in results if a.get("content"))
     print(f"[scrape] {scraped}/{len(results)} articles with content")
     return results

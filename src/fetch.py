@@ -27,7 +27,7 @@ from src.feeds import (
     RSS_FEEDS,
     SIMPLIFIED_SOURCES,
 )
-from src.minimax_client import MINIMAX_API_KEY, MINIMAX_MODEL, post_messages
+from src.llm_client import LLM_API_KEY, LLM_MODEL, post_messages
 from src.title_translation import bind_translation, reuse_translation, published_titles
 
 ARTICLE_MAX_AGE_HOURS = 30
@@ -52,6 +52,38 @@ def _item(feed, url, status, reason=''):
     ledger = _intake(feed)
     ledger['items'].append({'key': _make_id(str(url or len(ledger['items']))),
                             'status': status, 'reason': reason})
+
+
+FUTURE_DATE_TOLERANCE = timedelta(minutes=5)
+
+
+def _exclude_future_rows(rows, feed, now=None):
+    """Drop rows dated in the future: they never age out of the 30h window.
+
+    A 星島頭條 RSS item dated 2027-03-10 (its page said 2026-12-10) stayed in
+    the data indefinitely while the site hid it (2026-12-11 review). Only the
+    public WordPress fetcher had this bound before.
+    """
+    latest = (now or datetime.now(timezone.utc)) + FUTURE_DATE_TOLERANCE
+    kept = []
+    for row in rows:
+        try:
+            published = _as_utc(datetime.fromisoformat(str(row.get('date') or '').replace('Z', '+00:00')))
+        except ValueError:
+            kept.append(row)
+            continue
+        if published <= latest:
+            kept.append(row)
+            continue
+        key = _make_id(str(row.get('url')))
+        for item in _intake(feed)['items']:
+            if item.get('key') == key and item.get('status') == 'accepted':
+                item.update(status='excluded', reason='future-publication-date')
+                break
+        else:
+            _item(feed, row.get('url'), 'excluded', 'future-publication-date')
+        print(f"[fetch] {feed['name']}: skipped item dated in the future ({row.get('date')})")
+    return kept
 
 
 def _bounded_rows(rows, feed, discovered=None, *, limit=None):
@@ -205,14 +237,14 @@ _TITLE_PREFIX = (
     "Do not add explanations.\n\n"
 )
 TITLE_TRANSLATION_VERSION = 'title1-' + hashlib.sha256(
-    (_TITLE_SYSTEM + _TITLE_PREFIX + MINIMAX_MODEL + 'to_hk-v1').encode('utf-8')).hexdigest()[:16]
+    (_TITLE_SYSTEM + _TITLE_PREFIX + LLM_MODEL + 'to_hk-v1').encode('utf-8')).hexdigest()[:16]
 
 
-async def _translate_titles_minimax(
+async def _translate_titles_llm(
     session: aiohttp.ClientSession,
     titles: list[str],
 ) -> list[str]:
-    if not titles or not MINIMAX_API_KEY:
+    if not titles or not LLM_API_KEY:
         return titles
 
     numbered = "\n".join(f"{i + 1}. {title}" for i, title in enumerate(titles))
@@ -237,11 +269,11 @@ async def _translate_titles_minimax(
             thinking={"type": "disabled"},
         )
     except Exception as exc:
-        print(f"[WARN] MiniMax title translation failed: {exc!r}")
+        print(f"[WARN] AI title translation failed: {exc!r}")
         return titles
 
     if err:
-        print(f"[WARN] MiniMax title translation error: {err!r}")
+        print(f"[WARN] AI title translation error: {err!r}")
         return titles
     translated = _parse_title_translations(raw, len(titles)) if raw else None
     if not translated:
@@ -1422,7 +1454,7 @@ async def _fetch_one(
                     article['title_translation_status'] = 'pending-budget'
         if pending_title_translations:
             titles = [article["title"] for article in pending_title_translations]
-            translated = await _translate_titles_minimax(session, titles)
+            translated = await _translate_titles_llm(session, titles)
             for article, original, title in zip(pending_title_translations, titles, translated):
                 bind_translation(article, original, title, TITLE_TRANSLATION_VERSION)
         if not valid_entries:
@@ -1461,7 +1493,7 @@ async def retranslate_english_titles(articles: list) -> None:
             spent[source] = spent.get(source, 0) + 1
         if article.pop('_title_translation_skip_cycle', False):
             already_handled.add(article.get('id'))
-    if not MINIMAX_API_KEY:
+    if not LLM_API_KEY:
         return
     pending = []
     for article in articles:
@@ -1485,7 +1517,7 @@ async def retranslate_english_titles(articles: list) -> None:
         async def translate_chunk(chunk):
             originals = [a['title'] for a in chunk]
             try:
-                out = await _translate_titles_minimax(session, originals)
+                out = await _translate_titles_llm(session, originals)
             except Exception as exc:
                 print(f'[fetch] title translation chunk failed: {exc!r}')
                 return 0
@@ -1568,7 +1600,7 @@ async def fetch_all() -> tuple[list, dict]:
         accepted = [row for row in batch if valid_article_url(row.get('url'))]
         if len(accepted) != len(batch):
             error = error or 'publisher supplied invalid article URL'
-        batch = accepted
+        batch = _exclude_future_rows(accepted, feed_info)
         source_stats[feed_info["name"]] = {
             "category":     feed_info["category"],
             "count":        len(batch),

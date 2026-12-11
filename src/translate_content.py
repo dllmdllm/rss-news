@@ -31,7 +31,7 @@ from bs4 import BeautifulSoup, NavigableString
 from src.feeds import ENGLISH_SOURCES
 from src.article_evidence import bind_current_body_hash
 from src.enrichment_budget import legacy_source_limit
-from src.minimax_client import MINIMAX_API_KEY, post_messages, should_retry
+from src.llm_client import LLM_API_KEY, post_messages, should_retry
 
 CACHE_PATH = Path(__file__).parent.parent / "docs" / "data" / "translated_content.json"
 
@@ -253,6 +253,8 @@ async def _translate_article(
                 print(f"[translate] {article.get('source')} {article.get('id')}: crashed {exc!r}")
                 return _translation_state(article, "failed", "request-error")
             if err:
+                if err.get("type") == "circuit_open":
+                    return _translation_state(article, "failed", "provider-unavailable")
                 if attempt < TRANSLATE_MAX_ATTEMPTS - 1 and should_retry(err, status):
                     await asyncio.sleep(backoff)
                     continue
@@ -297,8 +299,8 @@ async def _translate_article(
 
 async def translate_english_content(articles: list) -> dict:
     """Translate article bodies for ENGLISH_SOURCES in place. Cheap no-op
-    (skipped entirely) when MINIMAX_API_KEY is unset, matching every other
-    MiniMax-backed build step."""
+    (skipped entirely) when OPENAI_API_KEY is unset, matching every other
+    AI-backed build step."""
     report = {"eligible": 0, "cached": 0, "translated": 0, "failed": 0,
               "deferred": 0, "unavailable": 0, "partial": 0}
 
@@ -316,7 +318,7 @@ async def translate_english_content(articles: list) -> dict:
             if changed:
                 article['_unit_marker_repair_from'] = article['content']
                 _replace_content(article, cleaned)
-    if not MINIMAX_API_KEY:
+    if not LLM_API_KEY:
         for a in articles:
             if a.get("source") in ENGLISH_SOURCES:
                 report["eligible"] += 1

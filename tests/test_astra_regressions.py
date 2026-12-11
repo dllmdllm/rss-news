@@ -93,7 +93,7 @@ def test_analysis_application_and_cache_hydration_filter_quotes(tmp_path, monkey
     asyncio.run(analyse._apply_results([article], [parsed], cache, asyncio.Lock(), [0]))
     assert cache['a']['key_sentences'] == ['這是來源確實提供的完整句子。']
     cache['a']['key_sentences'].append('這一句是完全沒有來源支持。')
-    monkeypatch.setattr(analyse, 'MINIMAX_API_KEY', 'offline')
+    monkeypatch.setattr(analyse, 'LLM_API_KEY', 'offline')
     monkeypatch.setattr(analyse, 'load_cache', lambda: cache)
     monkeypatch.setattr(analyse, 'save_cache', lambda value: None)
     async def forbidden(*args): raise AssertionError('must use existing cache')

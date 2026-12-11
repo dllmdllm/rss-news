@@ -14,9 +14,9 @@ import aiohttp
 from src.hk_text import to_hk
 
 from src.analyse import _strip_fences
-from src.minimax_client import (
-    MINIMAX_API_KEY,
-    MINIMAX_MODEL,
+from src.llm_client import (
+    LLM_API_KEY,
+    LLM_MODEL,
     post_messages,
     should_retry as _should_retry,
 )
@@ -106,7 +106,7 @@ def _entity_sig(entity: dict, articles_map: dict) -> str:
     # membership-only signatures never qualify after a correction or upgrade.
     payload = {
         "version": ENTITY_VERSION, "prompt": ENTITY_SUMMARY_PROMPT,
-        "model": MINIMAX_MODEL, "type": entity["type"],
+        "model": LLM_MODEL, "type": entity["type"],
         "name": entity["name"], "user_text": _entity_user_message(entity, articles_map),
         "members": [{"id": aid, "source": (articles_map.get(aid) or {}).get("source"),
                      "date": (articles_map.get(aid) or {}).get("date"),
@@ -273,7 +273,7 @@ async def generate_entity_digests(articles: list) -> None:
 
     print(f"[entities] {len(result)} cached, {len(pending)} to summarise")
 
-    if pending and MINIMAX_API_KEY:
+    if pending and LLM_API_KEY:
         try:
             sem = asyncio.Semaphore(ENTITY_CONCURRENCY)
             async with aiohttp.ClientSession() as session:

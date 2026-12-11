@@ -243,7 +243,7 @@ function summaryEmptyText(article) {
     'unavailable': '未取得可摘要的來源文字。',
   };
   return messages[status] || (article.summary_status === 'limited'
-    ? '來源資料不足，暫無可支持的摘要。' : '🤖 AI 摘要稍後補上');
+    ? '來源資料不足，暫無可支持的摘要。' : '🤖 未有 AI 摘要');
 }
 
 // Detect when summary is just the article title (the placeholder shape

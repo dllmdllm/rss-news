@@ -250,7 +250,8 @@
       if (state.readingStatus !== "all" && window.RssReaderState && !window.RssReaderState.filter([article], state.readingStatus).length) return false;
       const memberships = article.memberships || [{source: article.source, category: article.category}];
       if (!memberships.some(m => (state.category === '全部' || m.category === state.category) && (!state.source || m.source === state.source))) return false;
-      if (state.sentiment && article.sentiment !== state.sentiment) return false;
+      if (state.sentiment && (article.sentiment !== state.sentiment
+          || (article.analysis_status && article.analysis_status !== 'available'))) return false;
       if (entityIds && !entityIds.has(article.id)) return false;
       return RssSearch.matches(article, terms);
     }).map(article => {
@@ -1530,11 +1531,14 @@
     const pool = list && list.length ? list : state.articles;
     const counts = { negative: 0, neutral: 0, positive: 0 };
     for (const a of pool) {
+      // 未分析嘅文 build 會補個預設「neutral」——唔可以當係 AI 判斷，
+      // 否則 AI 停咗嗰陣條 bar 會顯示 100% 中性（2026-12-11 review）。
+      if (a && a.analysis_status && a.analysis_status !== "available") continue;
       const s = a && a.sentiment;
       if (s in counts) counts[s] += 1;
     }
     const total = counts.negative + counts.neutral + counts.positive;
-    if (!total) return;
+    if (!total) { block.hidden = true; return; }
     block.hidden = false;
     $("moodCount").textContent = `${total} 篇`;
     const order = ["negative", "neutral", "positive"];

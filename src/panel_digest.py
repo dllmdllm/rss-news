@@ -16,9 +16,9 @@ import aiohttp
 
 from src.analyse import _article_text, _strip_fences
 from src.article_evidence import verified_quote, normalise_text, valid_timestamp, source_outlet, timestamp_order
-from src.minimax_client import (
-    MINIMAX_API_KEY,
-    MINIMAX_MODEL,
+from src.llm_client import (
+    LLM_API_KEY,
+    LLM_MODEL,
     post_messages,
     should_retry as _should_retry,
 )
@@ -58,7 +58,7 @@ PANEL_PROMPT = (
     "]（若報導日期橫跨兩日或以上就列出事件發展時間軸，最多 6 個；單日或日期不明就空陣列 []）}"
 )
 
-LEGACY_DIGEST_VERSION = "d-" + hashlib.sha256(("evidence-v3|" + MINIMAX_MODEL + "|" + PANEL_PROMPT).encode("utf-8")).hexdigest()[:12]
+LEGACY_DIGEST_VERSION = "d-" + hashlib.sha256(("evidence-v3|" + LLM_MODEL + "|" + PANEL_PROMPT).encode("utf-8")).hexdigest()[:12]
 PANEL_PROMPT += (
     '\n另可附 "shared_facts", "new_developments", "differing_accounts" 三個陣列，'
     '每项 {"text":"逐字引用原文一個完整陳述，不要改寫",'
@@ -69,7 +69,7 @@ PANEL_PROMPT += (
     'differing_accounts 要逐篇歸屬，唔好將報道角度差異叫作矛盾。'
     '所有quote必須來自內文，不可引用摘要；唔肯定就留空。'
 )
-DIGEST_VERSION = "d-" + hashlib.sha256(("evidence-v4|" + MINIMAX_MODEL + "|" + PANEL_PROMPT).encode("utf-8")).hexdigest()[:12]
+DIGEST_VERSION = "d-" + hashlib.sha256(("evidence-v4|" + LLM_MODEL + "|" + PANEL_PROMPT).encode("utf-8")).hexdigest()[:12]
 
 
 def _signature(cluster_id: str, members: list, *, version: str | None = None) -> str:
@@ -77,7 +77,7 @@ def _signature(cluster_id: str, members: list, *, version: str | None = None) ->
     ordered = sorted(members, key=lambda m: str(m.get("id", "")) if isinstance(m, dict) else str(m))
     parts = [_format_member(m, i + 1) if isinstance(m, dict) else str(m)
              for i, m in enumerate(ordered)]
-    payload = json.dumps([cluster_id, version or DIGEST_VERSION, MINIMAX_MODEL, parts], ensure_ascii=False)
+    payload = json.dumps([cluster_id, version or DIGEST_VERSION, LLM_MODEL, parts], ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
@@ -412,7 +412,7 @@ async def generate_panel_digests(articles: list) -> dict:
     and the frontend-readable artefact. Returns the cluster_id → digest
     map for direct use by callers."""
     qualifying = collect_qualifying_clusters(articles)
-    if not MINIMAX_API_KEY:
+    if not LLM_API_KEY:
         # Offline builds may retain only evidence that still matches current inputs.
         existing = load_cache()
         signatures = {cid: _signature(cid, members) for cid, members in qualifying}
@@ -429,7 +429,7 @@ async def generate_panel_digests(articles: list) -> dict:
                     **_grounded_comparison(valid[cid]["digest"], members)}}
         if valid != existing:
             save_cache(valid)
-        print("[digest] Skipped — set MINIMAX_API_KEY")
+        print("[digest] Skipped — set OPENAI_API_KEY")
         return {cid: entry["digest"] for cid, entry in valid.items()}
 
     if not qualifying:

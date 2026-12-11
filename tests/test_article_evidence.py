@@ -111,8 +111,11 @@ def test_save_json_provenance_reaches_full_slim_and_sidecar(tmp_path, monkeypatc
     assert full['schema_version'] == slim['schema_version'] == 2
     for record in [full['articles'][0], slim['articles'][0], sidecar]:
         assert record['evidence_status'] == 'partial'
-        assert record['fetched_at'] == '2026-10-12T02:00:00Z'
         assert record['scrape_error'] == 'HTTP 403'
+    # The fetch clock is provenance no page reads: full record and sidecar
+    # keep it, the homepage projection does not carry it.
+    assert full['articles'][0]['fetched_at'] == sidecar['fetched_at'] == '2026-10-12T02:00:00Z'
+    assert 'fetched_at' not in slim['articles'][0]
     first = sidecar['content_updated_at']
     current['fetched_at'] = '2026-10-12T03:00:00Z'
     build.save_json([current], {"甲報": {"count": 1}})
@@ -200,7 +203,7 @@ def test_current_legacy_panel_retained_but_comparison_unavailable(monkeypatch):
              'signature': panel._signature('c', members, version=panel.LEGACY_DIGEST_VERSION),
              'digest': {'headline': '舊摘要', 'shared_facts': [{'text': '未驗證'}]}}
     saved = []
-    monkeypatch.setattr(panel, 'MINIMAX_API_KEY', '')
+    monkeypatch.setattr(panel, 'LLM_API_KEY', '')
     monkeypatch.setattr(panel, 'load_cache', lambda: {'c': entry})
     monkeypatch.setattr(panel, 'save_cache', saved.append)
     result = asyncio.run(panel.generate_panel_digests(members))

@@ -197,7 +197,7 @@ def test_failed_digest_refresh_removes_obsolete_artifact(monkeypatch):
     members = [_art('a', 'c', 9), _art('b', 'c', 8)]
     stale = {'c': {'signature': 'old', 'version': panel.DIGEST_VERSION, 'digest': {'headline': 'old'}}}
     saved = []
-    monkeypatch.setattr(panel, 'MINIMAX_API_KEY', 'offline-test-key')
+    monkeypatch.setattr(panel, 'LLM_API_KEY', 'offline-test-key')
     monkeypatch.setattr(panel, 'load_cache', lambda: stale)
     monkeypatch.setattr(panel, 'save_cache', lambda value: saved.append(value))
     async def failed(*args):
@@ -241,7 +241,7 @@ def test_offline_build_prunes_obsolete_digest_without_calls(monkeypatch):
     import src.panel_digest as panel
     members = [_art('a', 'c', 9), _art('b', 'c', 8)]
     saved = []
-    monkeypatch.setattr(panel, 'MINIMAX_API_KEY', '')
+    monkeypatch.setattr(panel, 'LLM_API_KEY', '')
     monkeypatch.setattr(panel, 'load_cache', lambda: {'c': {'signature': 'old', 'version': panel.DIGEST_VERSION, 'digest': {'headline': 'stale'}}})
     monkeypatch.setattr(panel, 'save_cache', lambda value: saved.append(value))
     assert asyncio.run(panel.generate_panel_digests(members)) == {}
@@ -252,7 +252,7 @@ def test_no_qualifying_clusters_clears_digest_artifact(monkeypatch):
     import asyncio
     import src.panel_digest as panel
     saved = []
-    monkeypatch.setattr(panel, 'MINIMAX_API_KEY', 'offline-test-key')
+    monkeypatch.setattr(panel, 'LLM_API_KEY', 'offline-test-key')
     monkeypatch.setattr(panel, 'save_cache', lambda value: saved.append(value))
     assert asyncio.run(panel.generate_panel_digests([_art('a', 'solo', 9)])) == {}
     assert saved == [{}]

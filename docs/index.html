@@ -568,6 +568,14 @@
       color: var(--muted);
       font-size: .78rem;
     }
+    /* 窄屏：標題一行、閱讀狀態靠右，數字落第二行——
+       390px 時三樣迫埋一行，「最新新聞流」斷開兩行。 */
+    @media (max-width: 520px) {
+      .content-head { flex-wrap: wrap; align-items: center; row-gap: 2px; }
+      .content-head h2 { order: -1; flex: 1 1 auto; white-space: nowrap; }
+      .content-head label { white-space: nowrap; }
+      .content-head #resultCount { flex: 1 0 100%; }
+    }
     .clear-filter {
       margin-left: 6px;
       border: 1px solid rgba(70, 194, 166, .45);
@@ -1671,13 +1679,13 @@
   </script>
   <script src="vendor/fuse.min.js?v=20260718-topicfix"></script>
   <script src="js/story-groups.js"></script>
-  <script src="js/common.js?v=20260718-topicfix"></script>
+  <script src="js/common.js?v=20261211-review"></script>
   <script src="js/reader-state.js"></script>
   <script src="js/event-reading.js"></script>
   <script src="js/reader-updates.js"></script>
   <script src="js/source-evidence.js"></script>
   <script src="js/summary-player.js"></script>
-  <script src="js/index.js?v=20261023-summary-depth"></script>
+  <script src="js/index.js?v=20261211-review"></script>
 </body>
 </html>
 
