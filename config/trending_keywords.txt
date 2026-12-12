@@ -1,4 +1,4 @@
-# synced 2026-12-13T04:43:55.712703+08:00
+# synced 2026-12-13T05:04:09.730489+08:00
 馬拉加足球俱樂部 對 巴塞隆拿足球俱樂部的名次表
 曼城對車路士
 曼城
@@ -6,6 +6,6 @@ málaga vs barcelona
 艾納斯
 al nassr
 man city vs chelsea
-利物浦
-甘比
+曼城對切爾西
 多特蒙德對奧格斯堡
+liverpool vs leeds
