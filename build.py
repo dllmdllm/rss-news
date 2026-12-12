@@ -75,6 +75,7 @@ from src.boilerplate import strip_known_boilerplate
 from src.media_qa import inventory as media_inventory, run_media_qa, notify_media_qa
 from src.trends_watch import sync_trending_keywords
 from src.entity_digest import generate_entity_digests
+from src.daily_brief import generate_daily_brief
 
 DOCS_DIR    = ROOT / "docs"
 DATA_DIR    = DOCS_DIR / "data"
@@ -1380,6 +1381,17 @@ async def main():
         _tlog(f"entity_digest: {exc!r}")
         mark_step("entity_digest", ok=False, error=repr(exc), seconds=time.monotonic() - t)
     _tlog(f"entity_digest done {time.monotonic()-t:.1f}s — total {time.monotonic()-t0:.1f}s")
+
+    # Morning AI brief: one request on the first build after 07:00 HKT, then a
+    # same-day no-op except retrying an undelivered ntfy push. Runs before the
+    # AI health step so its request counts toward provider health.
+    t = time.monotonic()
+    try:
+        await asyncio.wait_for(generate_daily_brief(articles), timeout=90)
+        mark_step("daily_brief", seconds=time.monotonic() - t)
+    except Exception as exc:
+        _tlog(f"daily_brief: {exc!r}")
+        mark_step("daily_brief", ok=False, error=repr(exc), seconds=time.monotonic() - t)
 
     # AI provider health runs after the last AI stage, so a quota/auth failure
     # in any of them (the client's circuit is process-wide) is reported. The

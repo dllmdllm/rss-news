@@ -27,6 +27,7 @@ rss-news/
 │   ├── fast_watch.py     # 快速關鍵字通道：獨立 ubuntu workflow（5 分鐘），淨查 3 個最快 source 標題，唔碰 docs/data
 │   ├── trends_watch.py   # Google Trends（香港）熱門字：隨 build（30 分鐘／夜晚 1 小時）sync → trending_keywords.txt，自動並入關鍵字監控
 │   ├── entity_digest.py  # 今日焦點：每類頭 2 個人物 / 機構 / 地點 + AI 近況摘要 → entities.json
+│   ├── daily_brief.py    # 每朝 AI 簡報：07:00 HKT 後第一個 build 寫 daily_brief.json + ntfy 推一次
 │   ├── llm_client.py     # OpenAI Chat Completions thin wrapper（共用 HTTP shape、錯誤分類、circuit）
 │   ├── ai_health.py      # AI 斷線偵測：ntfy 告警 + 每小時試一次 → ai_health.json
 │   ├── boilerplate.py    # 已核實來源樣板清理（Yahoo 推介欄、星島時間戳等）
@@ -56,7 +57,7 @@ rss-news/
 │       ├── embeddings.bin      # 向量數據（binary）
 │       ├── embeddings_meta.json
 │       ├── breaking_alerts.json
-│       ├── daily_brief.json    # 早報（daily_brief.py 2026-12-07 隨 Telegram 停產，計劃改做每朝 AI 簡報）；前端只顯示當日早報
+│       ├── daily_brief.json    # 每朝 AI 簡報 + ntfy 送出狀態（daily_brief.py；要 stage）；前端只喺當日 00:00–12:00 顯示
 │       ├── ai_health.json      # AI 健康狀態（ai_health.py；要 stage）
 │       ├── feed_http_cache.json  # HTTP 304 cache
 │       └── content/            # 各文章完整 HTML（{id}.json）
@@ -88,6 +89,7 @@ RSS Feed
                           ├─ keyword_alert.py   sync vault → config/watch_keywords.txt
                           │                      （+ trends_watch.py 隨 build sync → config/trending_keywords.txt）
                           ├─ entity_digest.py   今日焦點（每類 2 個實體 + AI 摘要）
+                          ├─ daily_brief.py     每朝 AI 簡報（07:00 後一日一次）+ ntfy
                           └─ save_json()  → docs/data/
 
 fast_watch.py（獨立 ubuntu workflow，5 分鐘一次，唔行上面條 pipeline）
@@ -311,7 +313,7 @@ rules](https://claude.com/blog/the-new-rules-of-context-engineering-for-claude-5
 
 MiniMax plan 冇續：2026-11-04 起每個 request 都 HTTP 429，`analyses.json` 由
 11-09 起係空，每個 build 白燒 ~370 秒 retry，37 日冇人知。全部 AI 模組
-（analyse / 標題同全文翻譯 / panel / entity）共用 `post_messages()`：
+（analyse / 標題同全文翻譯 / panel / entity / 每朝簡報）共用 `post_messages()`：
 
 ```
 POST https://api.openai.com/v1/chat/completions   （OPENAI_BASE_URL 可改）
@@ -650,7 +652,7 @@ timeout 20 秒（慢速流動網絡）。
 ### 測試唔可以寫真 docs/data/
 
 `src/panel_digest.py` / `src/entity_digest.py` / `src/breaking_alert.py` / `src/keyword_alert.py`
-（`VAULT_PATH`／`CONFIG_PATH`）/ `src/source_health.py` / `src/ai_health.py`
+（`VAULT_PATH`／`CONFIG_PATH`）/ `src/source_health.py` / `src/ai_health.py` / `src/daily_brief.py`
 各自有 module-level 絕對輸出路徑（唔跟 `build.DATA_DIR`）。任何跑 `build.main()` 嘅 test
 必須 monkeypatch 晒呢啲路徑，否則 dry run 會改寫真數據（試過 wipe `panel_digests.json`；
 2026-07-20 `keyword_alert.VAULT_PATH`/`CONFIG_PATH` 都中過一次，見下）。
@@ -716,6 +718,20 @@ workflow 再密都冇用。
 
 → 點解會演變成咁（五次改動嘅來龍去脈、試過唔得嘅方向）：
 [DESIGN-HISTORY.md](DESIGN-HISTORY.md#keyword-watch)
+
+### 每朝 AI 簡報（`src/daily_brief.py`，2026-12-12 復活）
+
+07:00 HKT 之後第一個 build 用 OpenAI 綜合過去 24 小時 top stories（有 AI 摘要、
+每 cluster 一篇、按 score 排、最多 15 篇）寫一段早報同 3 至 6 條重點，存
+`daily_brief.json`，用 ntfy 推一次。成本：一日一個 request（壞輸出最多再試一次）。
+
+- **同一日唔會為咗通知重新生成**：ntfy 失敗留 `ntfy_delivery_pending`，之後嘅
+  build 用已存文字重試，過咗 12:00 唔再推（前端都係中午收起早報卡）。
+- 重點一定要對應輸入新聞 id，對唔到就丟（寧願少一條，唔出冇出處嘅）；少過 3 條
+  或者冇正文就當失敗，保留上一份。記低 `input_ids`、`input_hash`、`model`。
+- ⚠️ `daily_brief.json` **一定要喺 `stage_outputs()`**，唔係每個 build 都會當未寫過，
+  重新俾錢兼重推（`test_brief_file_is_staged_by_the_publisher` 守住）。
+- 舊版（MiniMax + Telegram）2026-12-07 隨 Telegram 停用，唔係因為冇用。
 
 ### 靜默 0 篇：來源斷更偵測（`src/source_health.py`）
 
@@ -1030,8 +1046,8 @@ acknowledges the message; failed delivery stays pending for retry. Tests mock no
 - Browser regression uses the actual homepage index writer projection. Mutable
   content sidecars are network-first with offline fallback.
 - Embedding cancellation kills/drains/reaps the child; timeout/nonzero exit must
-  mark the optional stage failed. (The daily brief and its Telegram delivery were
-  retired; `daily_brief.py` no longer exists.)
+  mark the optional stage failed. (The Telegram-era daily brief was retired on
+  2026-12-07; it returned on 2026-12-12 as `src/daily_brief.py` on OpenAI + ntfy.)
 - Explicit start dates can normalize safely; ranges/conflicts stay uncertain
   and event merging remains conservative.
 

@@ -607,6 +607,11 @@ def test_main_dry_run_writes_expected_artifacts(tmp_path, monkeypatch):
     import src.ai_health as ai_health
     monkeypatch.setattr(ai_health, "STATE_PATH", data_dir / "ai_health.json")
     monkeypatch.setattr(ai_health, "NTFY_TOKEN", "")
+    # 每朝 AI 簡報：同樣有自己嘅絕對輸出路徑，仲會真俾錢同推 ntfy。
+    import src.daily_brief as daily_brief
+    monkeypatch.setattr(daily_brief, "OUTPUT_PATH", data_dir / "daily_brief.json")
+    monkeypatch.setattr(daily_brief, "LLM_API_KEY", "")
+    monkeypatch.setattr(daily_brief, "NTFY_TOKEN", "")
 
     # media QA 會真打網絡兼可能推 ntfy——dry run 一定要 stub 走，
     # 唔係測試會嘥錢兼真係出 message。
@@ -672,7 +677,7 @@ def _isolate_core(monkeypatch, tmp_path):
         pass
     for name in ['sync_trending_keywords', 'retranslate_english_titles', 'translate_english_content',
                  'generate_panel_digests', 'compute_embeddings', 'send_breaking_alerts',
-                 'check_source_health', 'check_ai_health', 'generate_entity_digests',
+                 'check_source_health', 'check_ai_health', 'generate_entity_digests', 'generate_daily_brief',
                  'run_media_qa', 'notify_media_qa']:
         monkeypatch.setattr(build, name, noop)
     async def fetch():
