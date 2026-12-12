@@ -457,6 +457,53 @@
       }
       .main { padding-inline: 20px; }
     }
+    /* 摺疊機內屏打橫（iPhone Duo 951px）、iPad 打直等闊度：三欄會將正文擠到
+       得 ~270px（「大」字體下左 280 + 右 400），閱讀時間一字一行（2026-12-12
+       owner 截圖）。改做兩欄：正文 + 右欄；左欄嘅「同來源新聞」排喺右欄下面，
+       返回掣搬去工具列。 */
+    @media (min-width: 901px) and (max-width: 1180px) {
+      :root { --rail-width: 320px; }
+      body.fs-small { --rail-width: 300px; }
+      body.fs-large { --rail-width: 340px; }
+      .app,
+      body.ai-collapsed .app {
+        grid-template-columns: minmax(0, 1fr) var(--rail-width);
+        grid-template-areas: "main ai" "main side";
+        grid-template-rows: auto 1fr;
+      }
+      body.ai-collapsed .app {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "main" "side";
+      }
+      .main { grid-area: main; }
+      .ai { grid-area: ai; }
+      .side { grid-area: side; }
+      .side, .ai {
+        position: static;
+        height: auto;
+        overflow: visible;
+      }
+      .side { border-right: 0; border-left: 1px solid var(--line); }
+      body.ai-collapsed .side { border-left: 0; border-top: 1px solid var(--line); }
+      .side .brand,
+      .side .back,
+      .side-block.meta-block { display: none; }
+      .toolbar { flex-wrap: wrap; row-gap: 8px; }
+      #readTime { white-space: nowrap; }
+      .mobile-back {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--text);
+        border-radius: 999px;
+        padding: 7px 12px;
+        white-space: nowrap;
+      }
+      .toolbar-actions { flex-wrap: nowrap; }
+      .tool { white-space: nowrap; }
+    }
     @media (max-width: 900px) {
       .app {
         display: flex;

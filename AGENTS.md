@@ -630,6 +630,18 @@ Body 嘅 view state class 係 `mobile-${view}`（`mobile-home` / `mobile-ai` / `
 （2026-07-12 修復；之前一直誤當 SW stale cache 醫）。Inline script 亦只會喺
 `max-width: 900px` 先加 mobile class，desktop 唔受舊 localStorage 影響。
 
+### 平板／摺疊機打橫（901–1180px）用兩欄
+
+iPhone Duo 內屏打橫係 951 CSS px 闊、得 ~600px 高（iPad 打橫 1024 都喺呢個範圍）。
+桌面三欄喺度會擠爆：文章頁「大」字體下左 280 + 右 400，正文得 ~270px、閱讀時間
+一字一行；首頁 topbar 個 300px 模式掣壓住搜尋（2026-12-12 owner：完全不可接受）。
+
+- 文章頁：正文 + 右欄（AI → 同來源新聞），返回掣搬入工具列；收埋 AI 就正文全闊
+- 首頁：分類變正文頂一行打橫碌嘅 chip（展開嘅來源跟喺後面），AI 工作台留右欄
+- `tests/test_foldable_layout_browser.py` 守住 951px 正文闊度、冇重疊，同埋 1280px
+  以上維持三欄。改 breakpoint 要喺三種姿勢重新截圖睇過（外屏 382、內屏打直 669、
+  打橫 951）
+
 ### articles_index.json 係 homepage payload
 
 `docs/js/index.js` 讀 `articles_index.json`（slim：冇 key_sentences / entities / url），
