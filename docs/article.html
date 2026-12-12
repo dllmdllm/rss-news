@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#101214">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <title>新聞閱讀 Prototype</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101214;
+      --panel: #171a1f;
+      --panel-2: #1d2229;
+      --line: #2b323b;
+      --text: #eef2f6;
+      --muted: #9aa5b1;
+      --subtle: #6f7a86;
+      --accent: #46c2a6;
+      --accent-2: #f2c14e;
+      --danger: #f06a6a;
+      --radius: 10px;
+      --side-width: 300px;
+      --ai-width: 420px;
+      --ui-scale: 1;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Noto Sans HK", "Microsoft JhengHei", sans-serif;
+    }
+    body.fs-small {
+      --side-width: 270px;
+      --ai-width: 380px;
+      --ui-scale: .9;
+    }
+    body.fs-large {
+      --side-width: 350px;
+      --ai-width: 480px;
+      --ui-scale: 1.22;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; }
+    .app {
+      display: grid;
+      grid-template-columns: var(--side-width) minmax(0, 1fr) var(--ai-width);
+      min-height: 100vh;
+    }
+    body.ai-collapsed .app {
+      grid-template-columns: var(--side-width) minmax(0, 1fr);
+    }
+    body.ai-collapsed .ai { display: none; }
+    .side, .ai {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 18px 14px;
+      background: #121519;
+      overflow: auto;
+    }
+    .side { border-right: 1px solid var(--line); }
+    .ai { border-left: 1px solid var(--line); }
+    .side::-webkit-scrollbar, .ai::-webkit-scrollbar { width: 0; height: 0; }
+    .brand { display: grid; gap: 6px; margin-bottom: 18px; }
+    .brand strong { font-size: calc(1.05rem * var(--ui-scale)); }
+    .brand span { color: var(--muted); font-size: calc(.84rem * var(--ui-scale)); }
+    .back {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: var(--radius);
+      padding: 9px 10px;
+      margin-bottom: 16px;
+    }
+    .side-block, .ai-block {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 10px;
+      width: 100%;
+    }
+    .side-block h2, .ai-block h2 {
+      margin: 0 0 10px;
+      font-size: calc(.95rem * var(--ui-scale));
+    }
+    .meta-list, .mini-list, .fact-list, .related-list {
+      display: grid;
+      gap: 9px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .meta-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: calc(.86rem * var(--ui-scale));
+    }
+    .meta-list strong { color: var(--text); font-weight: 700; text-align: right; }
+    .mini-list a, .related-list a {
+      display: grid;
+      gap: 5px;
+      padding-top: 9px;
+      border-top: 1px solid var(--line);
+    }
+    .mini-list a:first-child, .related-list a:first-child { border-top: 0; padding-top: 0; }
+    .mini-list span, .related-list span, .ai-note {
+      color: var(--muted);
+      font-size: calc(.82rem * var(--ui-scale));
+    }
+    .mini-list strong, .related-list strong {
+      font-size: calc(.94rem * var(--ui-scale));
+      line-height: 1.42;
+    }
+    .mini-summary {
+      margin: 0;
+      padding-left: 18px;
+      color: #c8d0d8;
+      font-size: calc(.84rem * var(--ui-scale));
+      line-height: 1.42;
+      display: -webkit-box;
+      -webkit-line-clamp: 5;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .mini-summary li + li {
+      margin-top: 2px;
+    }
+    .main {
+      min-width: 0;
+      padding: 20px 36px 44px;
+      width: 100%;
+    }
+    /* Every block in the main column shares this cap so their left and right
+       edges line up. The key-sentence box was missing from the list when it
+       moved out of the right aside (2026-07-25) and stretched to the full
+       column — visibly wider than the AI 摘要 above it and the body below. */
+    .article-head,
+    .summary-box,
+    .key-facts,
+    .content,
+    .source-link {
+      max-width: 920px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .article-head {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+    }
+    .eyebrow {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      color: var(--muted);
+      font-size: calc(.9rem * var(--ui-scale));
+      margin-bottom: 10px;
+    }
+    .chip, .priority, .clickbait, .sentiment {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: calc(.82rem * var(--ui-scale));
+      font-weight: 800;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .clickbait {
+      border: 1px solid rgba(242, 193, 78, .55);
+      background: rgba(242, 193, 78, .14);
+      color: #f7d36a;
+    }
+    .chip {
+      border: 1px solid rgba(70, 194, 166, .45);
+      background: rgba(70, 194, 166, .13);
+      color: #76dfc7;
+    }
+    .priority {
+      border: 1px solid rgba(240, 106, 106, .5);
+      background: rgba(240, 106, 106, .14);
+      color: #ff9a9a;
+    }
+    /* Deliberately neutral-coloured: the emoji already carries the tone, and
+       a second tinted chip next to the red .priority reads as a warning. */
+    .sentiment {
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--muted);
+      gap: 4px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      /* 2026-07-30: was clamp(1.7rem, 3vw, 3rem) — 3vw lands at 2.7rem on a
+         1440px screen, and a two-line CJK headline at that size ate most of
+         the space above the fold. The middle term also skipped --ui-scale,
+         so 細/中/大 barely moved the title on desktop; it scales now too. */
+      font-size: clamp(
+        calc(1.35rem * var(--ui-scale)),
+        calc(2.1vw * var(--ui-scale)),
+        calc(2rem * var(--ui-scale))
+      );
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+    .dek {
+      margin: 0;
+      color: #c8d0d8;
+      font-size: calc(1.05rem * var(--ui-scale));
+      line-height: 1.65;
+    }
+    .dek.summary-pending,
+    li.summary-pending,
+    span.summary-pending {
+      color: var(--muted);
+      font-style: italic;
+    }
+    li.summary-pending {
+      list-style: none;
+      margin-left: -20px;
+    }
+    .hero {
+      max-width: 920px;
+      margin: 0 auto 16px;
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: #232932;
+    }
+    .hero:empty { display: none; }
+    .hero img {
+      width: 100%;
+      max-height: 460px;
+      object-fit: cover;
+      display: block;
+    }
+    .summary-box {
+      border: 1px solid rgba(70, 194, 166, .36);
+      border-left: 4px solid var(--accent);
+      background: rgba(70, 194, 166, .08);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .summary-box h2 {
+      margin: 0 0 8px;
+      font-size: calc(1rem * var(--ui-scale));
+    }
+    .summary-box ul, .fact-list {
+      padding-left: 20px;
+      color: #d1d8df;
+      line-height: 1.6;
+    }
+    .summary-box li + li, .fact-list li + li { margin-top: 3px; }
+    /* 冇 line-clamp：關鍵句係原文逐字摘錄（10-80 字），之前喺窄嘅右欄
+       夾硬 clamp 落 2 行，長啲嘅句就變咗「……」睇唔到重點（2026-07-25
+       用戶報告）。搬咗落主欄之後有闊度，直接完整顯示。 */
+    .key-facts {
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--accent-2);
+      background: var(--panel);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .key-facts h2 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+      color: var(--accent-2);
+    }
+    .key-facts .fact-list { margin: 0; }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0 12px;
+      background: linear-gradient(var(--bg) 76%, transparent);
+      color: var(--muted);
+      font-size: calc(.86rem * var(--ui-scale));
+    }
+    .toolbar-actions { display: flex; gap: 8px; }
+    .mobile-back { display: none; }
+    .tool {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    .tool.active {
+      color: var(--text);
+      border-color: rgba(70, 194, 166, .45);
+      background: rgba(70, 194, 166, .12);
+    }
+    .content {
+      color: #d7dde4;
+      font-size: calc(1.08rem * var(--ui-scale));
+      line-height: 1.85;
+      overflow-wrap: break-word;
+    }
+    .content p { margin: 0 0 1.1em; }
+    .content h2, .content h3, .content h4 {
+      color: var(--text);
+      font-size: 1.08em;
+      margin: 1.4em 0 .55em;
+    }
+    .content img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      margin: 1em 0;
+      display: block;
+    }
+    .content figure { margin: 1.2em 0; }
+    .content iframe, .content video, .content table, .content pre { max-width: 100%; }
+    .content table { display: block; overflow-x: auto; }
+    .content pre { white-space: pre-wrap; overflow-x: auto; }
+    body.text-only .content img, body.text-only .hero { display: none; }
+    .source-link {
+      display: inline-flex;
+      margin-top: 20px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      color: var(--muted);
+      background: var(--panel);
+    }
+    .next-article {
+      display: grid;
+      gap: 4px;
+      max-width: 920px;
+      margin: 14px auto 0;
+      border: 1px solid rgba(70, 194, 166, .4);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      background: rgba(70, 194, 166, .07);
+    }
+    .next-article[hidden] { display: none; }
+    .next-article .next-label {
+      color: var(--accent);
+      font-size: calc(.8rem * var(--ui-scale));
+      font-weight: 700;
+    }
+    .next-article strong {
+      font-size: calc(1rem * var(--ui-scale));
+      line-height: 1.4;
+    }
+    .next-article .next-meta {
+      color: var(--muted);
+      font-size: calc(.82rem * var(--ui-scale));
+    }
+    .error {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: var(--radius);
+      padding: 18px;
+      color: var(--muted);
+    }
+
+    /* 各媒體點講（panel digest per cluster） */
+    .panel-consensus {
+      margin: 0 0 10px;
+      color: #c8d0d8;
+      font-size: calc(.9rem * var(--ui-scale));
+      line-height: 1.55;
+    }
+    .panel-angle {
+      padding: 8px 0 0;
+      border-top: 1px solid var(--line);
+    }
+    .panel-angle strong { font-size: calc(.9rem * var(--ui-scale)); }
+    .panel-angle-src {
+      display: block;
+      color: var(--subtle);
+      font-size: calc(.78rem * var(--ui-scale));
+      margin: 2px 0 4px;
+    }
+    .panel-angle p {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: calc(.84rem * var(--ui-scale));
+      line-height: 1.5;
+    }
+    .panel-sub {
+      margin: 10px 0 6px;
+      font-size: calc(.88rem * var(--ui-scale));
+      color: var(--accent-2);
+    }
+    .panel-contra {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: calc(.82rem * var(--ui-scale));
+      line-height: 1.5;
+    }
+    .panel-contra li + li { margin-top: 6px; }
+    .panel-contra .src { color: var(--text); font-weight: 700; }
+
+    /* Light theme — mirrors index.html; body.theme-light comes from the
+       shared rss_theme preference (applied by the inline script below). */
+    body.theme-light {
+      color-scheme: light;
+      --bg: #f5f6f8;
+      --panel: #ffffff;
+      --panel-2: #eceff3;
+      --line: #d9dee5;
+      --text: #1c232b;
+      --muted: #5c6773;
+      --subtle: #7e8894;
+    }
+    body.theme-light .side,
+    body.theme-light .ai {
+      background: #eef1f4;
+    }
+    body.theme-light .hero { background: #dfe4e9; }
+    body.theme-light .content { color: #2c353f; }
+    body.theme-light .dek,
+    body.theme-light .mini-summary { color: #454f5a; }
+    body.theme-light .summary-box ul,
+    body.theme-light .fact-list { color: #33404c; }
+    body.theme-light .chip { color: #0b7a5e; }
+    body.theme-light .priority { color: #b93f3f; }
+    body.theme-light .clickbait { color: #8f6c14; }
+    body.theme-light .panel-consensus { color: #454f5a; }
+
+    @media (max-width: 1180px) {
+      :root {
+        --side-width: 240px;
+        --ai-width: 360px;
+      }
+      body.fs-small {
+        --side-width: 220px;
+        --ai-width: 320px;
+      }
+      body.fs-large {
+        --side-width: 280px;
+        --ai-width: 400px;
+      }
+      .main { padding-inline: 20px; }
+    }
+    /* 摺疊機內屏打橫（iPhone Duo 951px）、iPad 打直等闊度：三欄會將正文擠到
+       得 ~270px（「大」字體下左 280 + 右 400），閱讀時間一字一行（2026-12-12
+       owner 截圖）。改做兩欄：正文 + 右欄；左欄嘅「同來源新聞」排喺右欄下面，
+       返回掣搬去工具列。下限 801：Safari 垂直分頁食 ~85px，打橫得 ~866px。 */
+    @media (min-width: 801px) and (max-width: 1180px) {
+      :root { --rail-width: 320px; }
+      body.fs-small { --rail-width: 300px; }
+      body.fs-large { --rail-width: 340px; }
+      .app,
+      body.ai-collapsed .app {
+        grid-template-columns: minmax(0, 1fr) var(--rail-width);
+        grid-template-areas: "main ai" "main side";
+        grid-template-rows: auto 1fr;
+      }
+      body.ai-collapsed .app {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "main" "side";
+      }
+      .main { grid-area: main; }
+      .ai { grid-area: ai; }
+      .side { grid-area: side; }
+      .side, .ai {
+        position: static;
+        height: auto;
+        overflow: visible;
+      }
+      .side { border-right: 0; border-left: 1px solid var(--line); }
+      body.ai-collapsed .side { border-left: 0; border-top: 1px solid var(--line); }
+      .side .brand,
+      .side .back,
+      .side-block.meta-block { display: none; }
+      .toolbar { flex-wrap: wrap; row-gap: 8px; }
+      #readTime { white-space: nowrap; }
+      .mobile-back {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--text);
+        border-radius: 999px;
+        padding: 7px 12px;
+        white-space: nowrap;
+      }
+      .toolbar-actions { flex-wrap: nowrap; }
+      .tool { white-space: nowrap; }
+    }
+    @media (max-width: 800px) {
+      .app {
+        display: flex;
+        flex-direction: column;
+      }
+      .main { order: 1; }
+      .ai { order: 2; }
+      .side { order: 3; }
+      body { padding-bottom: 0; }
+      .side, .ai {
+        position: static;
+        height: auto;
+        border: 0;
+        padding: 14px;
+      }
+      .side { border-bottom: 1px solid var(--line); }
+      .ai { border-top: 1px solid var(--line); }
+      .side-block.meta-block { display: none; }
+      .main { padding: 16px 14px 28px; }
+      /* 壓成單行：返回掣＋5 個工具掣一行過（閱讀時間收起）。之前
+         直向三行食咗 ~20% 屏幕高度（用戶投訴），內文冇晒位。 */
+      .toolbar {
+        top: 0;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: -16px -14px 12px;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--line);
+        background: rgba(16, 18, 20, .94);
+        backdrop-filter: blur(14px);
+      }
+      body.theme-light .toolbar {
+        background: rgba(245, 246, 248, .94);
+      }
+      #readTime { display: none; }
+      .mobile-back {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--text);
+        border-radius: 999px;
+        padding: 7px 10px;
+        font-size: .85rem;
+        white-space: nowrap;
+      }
+      .toolbar-actions {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 5px;
+      }
+      .tool {
+        flex: 0 0 auto;
+        padding: 7px 9px;
+        font-size: .82rem;
+        text-align: center;
+        white-space: nowrap;
+      }
+      /* 320px 闊（iPhone SE 1／細 Android）六粒掣差 2px 放唔落，「AI」被切邊。 */
+      @media (max-width: 340px) {
+        .mobile-back { padding: 7px 8px; }
+        .toolbar-actions { gap: 4px; }
+        .tool { padding: 7px 7px; }
+      }
+      .article-head {
+        padding-bottom: 14px;
+        margin-bottom: 14px;
+      }
+      .eyebrow {
+        gap: 6px;
+        font-size: calc(.84rem * var(--ui-scale));
+      }
+      .dek {
+        font-size: calc(1rem * var(--ui-scale));
+      }
+      .article-head,
+      .summary-box,
+      .key-facts,
+      .content,
+      .source-link,
+      .hero {
+        max-width: none;
+      }
+      /* Keeps the accent stripe on the left, same as .key-facts right below
+         it. The old override moved it to the top on narrow screens, so the
+         two stacked boxes had their accents on different edges. */
+      .summary-box {
+        padding: 14px;
+        margin-bottom: 14px;
+      }
+      .summary-box ul,
+      .fact-list {
+        padding-left: 18px;
+      }
+      .hero {
+        margin-left: -14px;
+        margin-right: -14px;
+        border-radius: 0;
+      }
+      .hero img {
+        max-height: none;
+        width: 100%;
+      }
+      .side .brand,
+      .side .back { display: none; }
+      h1 { font-size: calc(1.45rem * var(--ui-scale)); line-height: 1.25; }
+      .dek { font-size: calc(1.02rem * var(--ui-scale)); }
+      .content {
+        font-size: calc(1.12rem * var(--ui-scale));
+        line-height: 1.78;
+      }
+      .content p { margin-bottom: 1em; }
+      .content img {
+        margin-left: -14px;
+        margin-right: -14px;
+        max-width: calc(100% + 28px);
+        width: calc(100% + 28px);
+        border-radius: 0;
+      }
+      .source-link {
+        width: 100%;
+        justify-content: center;
+        margin-top: 18px;
+      }
+      .ai,
+      .side {
+        background: #101214;
+      }
+      .ai-block,
+      .side-block {
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .ai-block h2,
+      .side-block h2 {
+        font-size: calc(1rem * var(--ui-scale));
+      }
+      .mini-list a,
+      .related-list a {
+        gap: 7px;
+        padding-top: 12px;
+      }
+      .mini-summary {
+        -webkit-line-clamp: 5;
+      }
+    }
+    .content-notice { padding: 12px 16px; margin: 16px 0; border-left: 3px solid var(--accent-2); background: var(--panel-2); color: var(--muted); }
+    .reader-local .tool { min-height: 44px; font-size: 1rem; }
+    .reader-local { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1rem 0; }
+    #readerLocalStatus { font-size: .9rem; }
+    .key-sentence { color: inherit; background: rgba(255, 205, 75, .28); border-radius: 2px; }
+    .hide-key-sentences .key-sentence { background: transparent; }
+  </style>
+</head>
+<body class="fs-large">
+  <script>
+    // Apply saved theme before first paint (shared rss_theme key;
+    // "mobile.theme" is the legacy key from an older settings build).
+    // localStorage access 喺封鎖 cookies 環境會 throw，包 try 免成頁死。
+    (() => {
+      let theme = null;
+      try {
+        theme = localStorage.getItem("rss_theme") || localStorage.getItem("mobile.theme");
+      } catch (_) {}
+      // 未揀過 theme 就跟系統設定
+      if (!theme && window.matchMedia("(prefers-color-scheme: light)").matches) theme = "light";
+      if (theme === "light") document.body.classList.add("theme-light");
+    })();
+  </script>
+  <div class="app">
+    <aside class="side">
+      <div class="brand">
+        <strong>新聞控制台</strong>
+        <span id="updated">同步中</span>
+      </div>
+      <a class="back" href="index.html">← 返回首頁</a>
+      <section class="side-block meta-block">
+        <h2>文章資料</h2>
+        <ul class="meta-list" id="metaList"></ul>
+      </section>
+      <section class="side-block">
+        <h2 id="sourceListTitle">同來源新聞</h2>
+        <div class="mini-list" id="sourceList"></div>
+      </section>
+    </aside>
+
+    <main class="main">
+      <div class="toolbar">
+        <a class="mobile-back" href="index.html">← 返回首頁</a>
+        <span id="readTime">閱讀中</span>
+        <div class="toolbar-actions">
+          <button class="tool" id="fontSmall" type="button">細</button>
+          <button class="tool" id="fontNormal" type="button">中</button>
+          <button class="tool active" id="fontLarge" type="button">大</button>
+          <button class="tool" id="textOnly" type="button" aria-pressed="false" title="隱藏圖片，純文字閱讀">純文字</button>
+          <button class="tool" id="aiToggle" type="button" aria-expanded="true" title="摺埋／展開右欄（各媒體點講＋相關新聞）">AI</button>
+        </div>
+      </div>
+      <article>
+        <header class="article-head">
+          <div class="eyebrow" id="eyebrow"></div>
+          <h1 id="title">載入中</h1>
+          <p class="dek" id="dek"></p>
+        </header>
+        <figure class="hero" id="hero"></figure>
+        <section class="summary-box" id="summaryBox"></section>
+        <!-- 關鍵句由右欄搬落嚟緊貼 AI 摘要（2026-07-25 用戶要求）——兩樣都
+             係「開始睇正文之前想知嘅嘢」，分開兩邊要撳個 AI 掣先見到。 -->
+        <section class="key-facts" id="keyFacts" hidden>
+          <h2>關鍵句</h2>
+          <ul class="fact-list" id="facts"></ul>
+        </section>
+        <p class="content-notice" id="contentNotice" role="note" hidden></p>
+        <section class="reader-local" aria-label="裝置閱讀記錄">
+          <button class="tool" id="readerRead" type="button" aria-pressed="false">標記已讀</button>
+          <button class="tool" id="readerResume" type="button" hidden>繼續上次位置</button>
+          <button class="tool" id="highlightToggle" type="button" aria-pressed="true" hidden>標示重點</button>
+          <span id="readerLocalStatus" role="status">記錄只保留在此裝置</span>
+        </section>
+        <section class="content" id="content"></section>
+        <a class="source-link" id="sourceLink" target="_blank" rel="noopener noreferrer">查看原文</a>
+        <a class="next-article" id="nextArticle" hidden>
+          <span class="next-label">下一篇</span>
+          <strong id="nextTitle"></strong>
+          <span class="next-meta" id="nextMeta"></span>
+        </a>
+      </article>
+    </main>
+
+    <aside class="ai">
+      <!-- 冇「AI 工作台」呢個 block：關鍵句 2026-07-25 搬咗去主欄之後，佢就
+           淨返一個 priority badge，而嗰個 badge 喺文章頂部 eyebrow 已經出現
+           過一模一樣嘅（同一個 priorityLabel()）。用戶影相問「AI 工作台仲有
+           乜用」——答案係冇，所以剷咗。原本掛喺呢度嘅計分解釋 tooltip 移咗
+           去 eyebrow 個 badge 上面。 -->
+      <section class="ai-block" id="panelBlock" hidden></section>
+      <section class="ai-block">
+        <h2>相關新聞</h2>
+        <div class="related-list" id="relatedList"></div>
+      </section>
+    </aside>
+  </div>
+  <script src="js/common.js?v=20261212-prune"></script>
+  <script src="js/reader-state.js?v=20261212-prune"></script>
+  <script src="js/article-reading.js?v=20261212-prune"></script>
+  <script src="js/source-evidence.js"></script>
+  <script src="js/article-evidence.js?v=20261023-summary-depth"></script>
+  <script src="js/article.js?v=20261212-prune"></script>
+</body>
+</html>
