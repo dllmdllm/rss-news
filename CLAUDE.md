@@ -18,10 +18,10 @@ rss-news/
 │   ├── panel_digest.py   # 話題聚焦：共識 / 各媒體角度 / 張力（OpenAI）
 │   ├── embed.py          # 語義向量：計算 embeddings → similar.json
 │   ├── breaking_alert.py # 突發通知：ntfy 推送（server 喺 Oracle VPS）
-│   ├── keyword_alert.py  # 慢速關鍵字通道：隨 build（30 分鐘／夜晚 1 小時）比對 WATCH_KEYWORDS（+ trending）→ keyword_alerts.json + ntfy
+│   ├── keyword_alert.py  # 共用關鍵字清單：parse + 由 vault sync → config/watch_keywords.txt（慢速通道 2026-12-12 已刪）
 │   ├── fast_watch.py     # 快速關鍵字通道：獨立 ubuntu workflow（5 分鐘），淨查 3 個最快 source 標題，唔碰 docs/data
 │   ├── trends_watch.py   # Google Trends（香港）熱門字：隨 build（30 分鐘／夜晚 1 小時）sync → trending_keywords.txt，自動並入關鍵字監控
-│   ├── entity_digest.py  # 實體摘要：聚合人物 / 機構 → entities.json
+│   ├── entity_digest.py  # 今日焦點：每類頭 2 個人物 / 機構 / 地點 + AI 近況摘要 → entities.json
 │   ├── llm_client.py     # OpenAI Chat Completions thin wrapper（共用 HTTP shape、錯誤分類、circuit）
 │   ├── ai_health.py      # AI 斷線偵測：ntfy 告警 + 每小時試一次 → ai_health.json
 │   ├── boilerplate.py    # 已核實來源樣板清理（Yahoo 推介欄、星島時間戳等）
@@ -35,7 +35,7 @@ rss-news/
 │   ├── article.html      # 文章閱讀頁
 │   ├── js/
 │   │   ├── index.js      # 列表頁邏輯（搜尋 / tab / AI 功能）
-│   │   ├── article.js    # 文章閱讀邏輯（進度/swipe nav/next article）——TTS 同正文關鍵句 highlight 已恢復（article-reading.js）
+│   │   ├── article.js    # 文章閱讀邏輯（進度/swipe nav/next article）；正文關鍵句 highlight 喺 article-reading.js（朗讀 2026-12-12 已刪）
 │   │   └── common.js     # 共用工具
 │   ├── css/
 │   │   └── categories.css  # 分類色彩（--cat-rgb / --cat-active-bg）
@@ -46,14 +46,12 @@ rss-news/
 │       ├── analyses.json       # AI 分析 cache（keyed by article id）
 │       ├── panel_digests.json  # 話題聚焦 cache
 │       ├── entities.json       # 實體摘要
-│       ├── graph.json          # 知識圖譜（7 日）
 │       ├── similar.json        # 相似文章對應表
 │       ├── upcoming.json       # AI 預測事件
 │       ├── embeddings.bin      # 向量數據（binary）
 │       ├── embeddings_meta.json
 │       ├── breaking_alerts.json
-│       ├── keyword_alerts.json # keyword_alert.py 已推送記錄（dedup 用）
-│       ├── daily_brief.json    # 已停產（daily_brief.py 已刪）；前端只顯示當日早報，舊檔唔會出
+│       ├── daily_brief.json    # 早報（daily_brief.py 2026-12-07 隨 Telegram 停產，計劃改做每朝 AI 簡報）；前端只顯示當日早報
 │       ├── ai_health.json      # AI 健康狀態（ai_health.py；要 stage）
 │       ├── feed_http_cache.json  # HTTP 304 cache
 │       └── content/            # 各文章完整 HTML（{id}.json）
@@ -82,9 +80,9 @@ RSS Feed
                           ├─ panel_digest.py  話題聚焦
                           ├─ embed.py         語義向量 + 相似文章
                           ├─ breaking_alert.py  ntfy 突發通知
-                          ├─ keyword_alert.py   慢速關鍵字通道（同時 sync vault → config/watch_keywords.txt
-                          │                      + trends_watch.py 隨 build sync → config/trending_keywords.txt）
-                          ├─ entity_digest.py   實體摘要
+                          ├─ keyword_alert.py   sync vault → config/watch_keywords.txt
+                          │                      （+ trends_watch.py 隨 build sync → config/trending_keywords.txt）
+                          ├─ entity_digest.py   今日焦點（每類 2 個實體 + AI 摘要）
                           └─ save_json()  → docs/data/
 
 fast_watch.py（獨立 ubuntu workflow，5 分鐘一次，唔行上面條 pipeline）
@@ -172,8 +170,9 @@ HuffPost 新聞 / 娛樂 / 生活（`us-news` / `entertainment` / `life` section
 - **Phase 1（完成）** — 全文抓取 + 靜態頁面（列表頁 + 文章閱讀頁）
 - **Phase 2（完成）** — AI 分析：摘要、重要性評分、標籤、情緒、話題 clustering
 - **Phase 3（完成）** — Client-side 搜尋（Fuse.js，模糊匹配）
-- **Phase 4（完成）** — AI tab：今日輿情（情緒分佈，2026-07-25 先真正做咗）、話題聚焦、各報講法有出入、事件時間軸、未來事件、熱門標籤、今日重點
-- **Phase 5（完成）** — 知識圖譜、實體摘要、語義向量、突發通知
+- **Phase 4（完成）** — AI tab：話題聚焦、各報講法有出入、事件時間軸、未來事件、熱門標籤、今日重點
+- **Phase 5（完成）** — 實體摘要（今日焦點）、語義向量、突發通知
+- **2026-12-12 執走（owner 確認冇用）** — 今日輿情、文章朗讀、桌面關鍵句播放器、知識圖譜頁、全部實體頁、Web push worker、慢速關鍵字通道
 
 ---
 
@@ -637,28 +636,27 @@ schema 唔齊（舊 build）會 fallback `articles.json`。改 build.py 嗰段 i
 `translation_reason`、`title_translation_status`、`summary_evidence_status`），
 佢哋留喺 `articles.json`；index 由 4.85 MB／gzip 766 KB 降到 ~3 MB／~530 KB。
 `test_homepage_projection_only_carries_fields_a_page_reads` 守住：加欄位之前先有頁讀。
+⚠️ `tools/daily_report.py` 都讀呢份 index（`analysis_status`、`summary_points`、
+`body_status` 等），個 test 將佢計做讀者——拎走欄位前要睇埋佢，唔係每朝報告會
+變 0%。2026-12-12 隨今日輿情拎走 `sentiment`。
 `duplicate_count` 係特登保留嘅重複組 provenance。文章頁讀成份 `articles.json`，
 timeout 20 秒（慢速流動網絡）。
 
 ### 測試唔可以寫真 docs/data/
 
 `src/panel_digest.py` / `src/entity_digest.py` / `src/breaking_alert.py` / `src/keyword_alert.py`
-/ `src/source_health.py` / `src/ai_health.py`
+（`VAULT_PATH`／`CONFIG_PATH`）/ `src/source_health.py` / `src/ai_health.py`
 各自有 module-level 絕對輸出路徑（唔跟 `build.DATA_DIR`）。任何跑 `build.main()` 嘅 test
 必須 monkeypatch 晒呢啲路徑，否則 dry run 會改寫真數據（試過 wipe `panel_digests.json`；
 2026-07-20 `keyword_alert.VAULT_PATH`/`CONFIG_PATH` 都中過一次，見下）。
 
-### 關鍵字監控：雙通道 + vault sync（`src/keyword_alert.py` / `src/fast_watch.py`）
+### 關鍵字監控：快速通道 + vault sync（`src/fast_watch.py` / `src/keyword_alert.py`）
 
-兩條 ntfy 通道，共用同一份關鍵字清單：
-
-- **慢速**（`keyword_alert.py`）：隨主 build，比對全 source 嘅 title/summary/tags。
-  ⚠️ **2026-07-22 起停用**——`build.py` 嘅 `SLOW_KEYWORD_ALERTS_ENABLED = False`；
-  module 同 test 完整保留，一行 flip 就返到轉頭
-- **快速**（`fast_watch.py`）：獨立 `fast-watch.yml`（ubuntu，5 分鐘，00:00-07:00
-  HKT 除外），淨查星島頭條/am730/TVB新聞嘅標題，唔 scrape 唔叫 AI。
-  **刻意唔碰 `docs/data`、唔 git push**（避免同主 build 撞）。慢速停用後，
-  **呢條係唯一活躍嘅通道**
+得一條 ntfy 通道：`fast_watch.py`，獨立 `fast-watch.yml`（ubuntu，5 分鐘，
+00:00-07:00 HKT 除外），淨查星島頭條/am730/TVB新聞嘅標題，唔 scrape 唔叫 AI。
+**刻意唔碰 `docs/data`、唔 git push**（避免同主 build 撞）。
+隨 build 跑嘅慢速通道 2026-07-22 停用、2026-12-12 刪走；`keyword_alert.py` 而家
+淨係 parse 清單同做 vault sync。
 
 **清單來源**：vault（`RSS News - Watch Keywords.md`）→
 `sync_watch_keywords_from_vault()` → `config/watch_keywords.txt`。
@@ -666,17 +664,19 @@ timeout 20 秒（慢速流動網絡）。
 `stage_outputs()` 入面**（快速通道喺 ubuntu 見唔到 vault，靠 checkout 攞）。
 ⚠️ Vault note **一定要有 `## 關鍵字清單` 標題**，搵唔到就整個拒絕同步（fail-closed，
 避免將說明文字當關鍵字寫入）。
+⚠️ `VAULT_PATH` 仲係 Windows 時代嘅 `C:\Users\Nary\...` 路徑；搬去 Mac mini 之後
+呢個 sync 係靜靜哋 no-op（2026-12-12 發現），config 停咗喺 Windows 時代最後一次
+sync 嘅內容。改返之前要問 owner vault 喺 Mac mini 邊度。
 
 **Match 規則**：字面 substring、唔分大小寫、OR——"OpenAI" 唔會 match "ChatGPT"，
 中英對照/品牌/人名要列晒。
 
 **`context:` directive**：關鍵字前面一行 `context: 港人, 本港, 本地, 香港`，令之後
 每個字都要連同其中一個 context word 一齊出現先算 match；單獨一行 `context:` 解除。
-Parse 喺 `_parse_keyword_rules()` → `WATCH_KEYWORDS` + `KEYWORD_CONTEXT`，兩條通道
-嘅 match function 都食呢個 dict。現套用喺交通意外組／死亡組／自殺組／暴雨組。
+Parse 喺 `_parse_keyword_rules()` → `WATCH_KEYWORDS` + `KEYWORD_CONTEXT`，
+`fast_watch.py` 嘅 match function 食呢個 dict。現套用喺交通意外組／死亡組／自殺組／暴雨組。
 
-**去重**：慢速用 AI `cluster_id`（同 cluster 揀最新一篇）＋ keyword cooldown
-（`KEYWORD_COOLDOWN_MINUTES=30`）；快速冇 clustering，淨用 cooldown。
+**去重**：冇 clustering，淨用 keyword cooldown（`KEYWORD_COOLDOWN_MINUTES=30`）。
 ⚠️ **Cooldown 一定要逐篇 check + send 完即時更新**，唔可以喺 loop 之前一次過計
 eligible list（試過一個 run 內 3 篇同 keyword 齊齊送晒）。
 
@@ -696,19 +696,18 @@ workflow 再密都冇用。
 
 **Google Trends**（`src/trends_watch.py`）：`sync_trending_keywords()` 跟 build 同
 頻率 fetch，**每次完全覆寫**（唔累積）。`MIN_KEYWORD_LEN=2` 濾走單字；標題經
-`zhconv` 轉香港繁體（唔轉就永遠 match 唔中繁體內文）。兩條通道合併
+`zhconv` 轉香港繁體（唔轉就永遠 match 唔中繁體內文）。快速通道合併
 `WATCH_KEYWORDS` + trending 先 match；trending 字冇喺 `KEYWORD_CONTEXT` 登記，
 所以自動當冇 context 限制。
 
 **Trending 獨立節流**：`TRENDING_COOLDOWN_MINUTES=90`（curated 用 30）+ 細 quota
-（`MAX_TRENDING_ALERTS_PER_BUILD=2` / `PER_RUN=1`），免得日常熱話擠走人手揀嘅字。
+（`MAX_TRENDING_ALERTS_PER_RUN=1`），免得日常熱話擠走人手揀嘅字。
 判斷「係咪 trending」：喺 trending 清單但唔喺 `WATCH_KEYWORDS`（兩邊都有當 curated）。
 訊息會加 ` (From Google Trend)` 標籤。
 
 ⚠️ **Test isolation**：任何用到關鍵字嘅 test 都要 monkeypatch
-`load_trending_keywords()`（`keyword_alert`）/ `TRENDING_KEYWORDS`（`fast_watch`，
-module-level）同 `KEYWORD_CONTEXT`，否則會撞中真實 synced config。兩個 test file
-已有 autouse fixture。
+`TRENDING_KEYWORDS`（`fast_watch`，module-level）同 `KEYWORD_CONTEXT`，否則會撞中
+真實 synced config。`tests/test_fast_watch.py` 已有 autouse fixture。
 
 → 點解會演變成咁（五次改動嘅來龍去脈、試過唔得嘅方向）：
 [DESIGN-HISTORY.md](DESIGN-HISTORY.md#keyword-watch)
@@ -762,12 +761,10 @@ generate 咗但冇出街：
 | `sentiment` | 每篇都有，首頁 **0 次讀**（只喺文章頁打一行純文字） |
 | `similar.json` | 每 build 燒 13.7s 計，**全站冇人讀** |
 
-已加返 🧭 今日輿情（情緒分佈條，可撳落去篩）、📈 事件時間軸，並將
-`tension` 併入「⚡ 各報講法有出入」——原本嗰格淨靠 `contradictions`
-（得 3/7 topic 有）成日空白，加咗 tension 之後長期有嘢睇。
-
-⚠️ `renderMood()` 要用**全量** `state.articles` 而唔係 filtered list——
-否則撳咗「負面」之後條分佈變 100% 負面，睇落好似壞咗。
+已加返 📈 事件時間軸，並將 `tension` 併入「⚡ 各報講法有出入」——原本嗰格
+淨靠 `contradictions`（得 3/7 topic 有）成日空白，加咗 tension 之後長期有嘢睇。
+當時加嘅 🧭 今日輿情（情緒分佈條）2026-12-12 因為 owner 冇用而刪走；
+`sentiment` 只留喺文章頁個 chip，首頁 index 唔再帶。
 ✅ `similar.json` 2026-07-25 起接返落文章頁「相關新聞」：`relatedArticles()`
 優先食 similar map（cosine top-5），揀唔夠先用返舊嘅 tag/topic heuristic 補位。
 實測同一單新聞嘅多媒體報道，語義版 4/4 全中，heuristic 有一條係靠「同 source
@@ -776,24 +773,21 @@ generate 咗但冇出街：
 **教訓**：加新 AI 功能之前先問「呢個喺 UI 邊度出現？」——呢個 project
 一度有 4 個欄位係 generate 咗、燒咗 token／CPU，但從來冇人見過。
 
-`entities.json` / `graph.json` **唔屬於呢類**：佢哋有專屬頁（`entities.html` /
-`graph.html`），只係入口收喺 AI 欄底部一行細連結，屬「入口太隱蔽」而唔係「冇人讀」。
-2026-07-25 起 entities 有一格 🏷️ 今日焦點入咗 rail（每類最多 2 個，撳落去用
-`article_ids` 篩文——唔好夾實體名，AI 抽到嘅名唔一定逐字出現喺標題/摘要）。
+🏷️ 今日焦點（`entities.json`）喺 rail：每類最多 2 個，撳落去用 `article_ids`
+篩文——唔好夾實體名，AI 抽到嘅名唔一定逐字出現喺標題/摘要。
+知識圖譜頁（`graph.html`）同全部實體頁（`entities.html`）2026-12-12 刪走：圖譜
+資訊量低（最強連線多數係「人物↔佢個地方」）、手機撳唔到。
 
-**`graph.json` 特登唔入 rail**，唔係漏咗：
-- top 12 連結有 8 條係「人物 ←→ 佢自己個地方」（天文台↔香港、特朗普↔美國），
-  資訊量低
-- 48 KB，而首頁 index 本身已經 ~3 MB（gzip ~530 KB）
-- force-directed 圖喺 320px 闊嘅欄基本上撳唔到（cytoscape 過 150 節點仲會 lag）
+⚠️ **實體摘要淨係寫首頁見到嗰幾個**：`ENTITY_MAX_PER_TYPE` 要等於
+`renderEntities()` 每類顯示數（test 守住）；每個摘要睇最新 8 篇，signature
+只 hash 呢 8 篇同佢哋嘅 provenance。之前每類寫 20 個、signature hash 晒全部
+member，每次 build 重寫 39–45 個摘要（每日 ~3,000 個 request），首頁得 6 個見到。
 
 ### 實體別名合併（`entity_digest.ENTITY_ALIASES`）
 
 同一個實體俾 AI 抽成幾個名，count 被拆散——「天文台」21 篇 +「香港天文台」
 13 篇，合埋 34 先係真相。`canonical_entity(etype, name)` 做簡繁 normalize +
-查表合併，`entity_digest.py` 同 `build.py` 個 graph builder **兩邊都要 call**
-（2026-07-25 之前 graph builder 用 raw name、連 zhconv 都冇，所以「李慧琼」
-同「李慧瓊」係兩個節點，同 entities.json 對唔上）。
+查表合併（「李慧琼」同「李慧瓊」係同一個人）。
 
 ⚠️ **一定要人手維護張表，唔可以用 substring 自動 merge。** 真數據反例：
 
@@ -833,22 +827,21 @@ class 由 `updateMobileSubUi()` toggle）。
 而家靠 `body.ai-mode-priority` / `body.ai-mode-category` 二選一。
 Desktop 唔受影響（兩截照樣一齊出）。
 
-### 加一個新分類要改九個位
+### 加一個新分類要改八個位
 
-分類名散落喺九個地方，**漏咗任何一個都唔會報錯**，只會靜靜哋冇咗個掣／冇咗
-顏色／喺 graph 度俾 whitelist 濾走：
+分類名散落喺八個地方，**漏咗任何一個都唔會報錯**，只會靜靜哋冇咗個掣／冇咗
+顏色：
 
 | 檔案 | 位置 |
 |---|---|
 | `src/feeds.py` | feed entry 個 `category` |
 | `docs/js/index.js` | `categories`、`categoryEmoji`、`categoryClass`、`SORT_CATEGORY_ORDER`、`CATEGORY_GROUPS`（**五個**） |
 | `docs/js/common.js` | `CATEGORIES` |
-| `docs/graph.html` | `CAT_WL` |
 | `docs/css/categories.css` | dark **同** light 兩套 |
 | `docs/index.html` | `.cat-<slug> { --cat-color }` |
 
 `tests/test_frontend.py::test_every_feed_category_is_wired_into_the_whole_frontend`
-由 `RSS_FEEDS` 反查全部九個位，漏一個就紅。
+由 `RSS_FEEDS` 反查全部八個位，漏一個就紅。
 
 ⚠️ `docs/js/index.js` 個 `renderDailyBrief()` 入面仲有一條
 `groups = ["新聞", "國際", "娛樂"]`——**嗰個係特登揀嘅三大類，唔係漏咗**，
@@ -897,8 +890,7 @@ noise）。留住係因為「用香港唔用台灣／大陸」本身有資訊量
 - `RSS_REQUIRE_BROWSER=1` 令 CI 冇 Playwright／Chromium 時 fail；頁面 assertion
   永遠唔可以轉成 skip。Browser fixture 用固定資料、封鎖 Service Worker。
 - `tools/check_sw_cache.py` 對 PR base 檢查 frontend asset 改動必須 bump SW CACHE。
-- `article-reading.js` 提供全文／摘要、速度、暫停／停止、離頁停止；瀏覽器朗讀
-  優先揀粵語 voice。冇接雲端 TTS，前端唔放 API key。
+- 文章朗讀（瀏覽器 TTS）2026-12-12 已刪（owner 冇用）；前端唔放 API key。
 - 正文 key_sentences 逐字配對，支援跨 inline markup，用 DOM text nodes 包 mark，
   唔改原有字句／HTML 結構；無匹配就唔顯示重點開關。
 - Failure 通知（ntfy）只喺 server 確認收到後寫 failure state；發送失敗保留原狀，下次再試。
@@ -943,7 +935,7 @@ time. Successful new full-text scrapes still replace old content.
 
 Summary markers are removed at item starts. Newlines (including literal `\n`)
 and whitespace before bullet markers separate items; interpuncts within names
-(e.g. 湯姆・科頓) remain intact in cards, article summaries, digests and TTS.
+(e.g. 湯姆・科頓) remain intact in cards, article summaries and digests.
 A compact string without any whitespace is ambiguous and stays together rather
 than treating every name interpunct as a new item.
 
@@ -1022,11 +1014,6 @@ including feed identity/URL. Validated HTTP 304 is a successful observation.
 Guardian and update failure notifications acknowledge delivery only after ntfy
 acknowledges the message; failed delivery stays pending for retry. Tests mock notifications.
 
-The push worker accepts known HTTPS browser push providers only, validates stored
-subscriptions again before sending, rejects redirects and bounds request size,
-admission and fanout. KV admission quotas are best effort under concurrent writes;
-strict distributed rate limits require separately approved infrastructure.
-
 ### Review repairs: publisher transport and data contracts (2026-10-12)
 
 - Publisher/feed GETs use `src/public_http.py`: validate every redirect, public-only
@@ -1035,22 +1022,20 @@ strict distributed rate limits require separately approved infrastructure.
   separate DNS pre-check followed by a second unrestricted resolution.
 - Paragraph dedupe compares disjoint blocks; a container and its descendant are
   one text occurrence. Translation preserves text-node/inline/block structure.
-- Homepage index includes `sentiment`; browser regression uses the actual writer
-  projection. Mutable content sidecars are network-first with offline fallback.
+- Browser regression uses the actual homepage index writer projection. Mutable
+  content sidecars are network-first with offline fallback.
 - Embedding cancellation kills/drains/reaps the child; timeout/nonzero exit must
   mark the optional stage failed. (The daily brief and its Telegram delivery were
   retired; `daily_brief.py` no longer exists.)
-- Graph refs are complete for accurate time-window counts. Explicit start dates
-  can normalize safely; ranges/conflicts stay uncertain and event merging remains
-  conservative. Native TTS diagnostics report error/voice; unavailable voice gets
-  one browser-default fallback, never a claim that device audio was verified.
+- Explicit start dates can normalize safely; ranges/conflicts stay uncertain
+  and event merging remains conservative.
 
 ### Traceable reading and publication (2026-10-12)
 
 - `summary_evidence` maps a specific current summary point to a verbatim body
   quote; missing support stays unavailable. Never pair points/quotes by position.
   Rich points retain support for each sentence. Evidence is internal: no evidence
-  controls/panels in cards, reader, topic comparisons or player. Keep concise
+  controls/panels in cards, reader or topic comparisons. Keep concise
   incomplete/unverified notices and the original publisher navigation.
   Panel shared facts/attributed accounts/developments retain actual article IDs,
   quotes and source attribution; a topic association is not event identity.
@@ -1059,41 +1044,21 @@ strict distributed rate limits require separately approved infrastructure.
   Article UI shows only labelled last-updated time from content_updated_at;
   missing values stay unknown, never fall back to fetch/publication time.
 - `reader-state.js` stores only bounded device-local state, never uploads it.
-  Denied storage degrades to session memory. Restore position/speech queue only
-  on user action; navigation/reload never starts audio. Physical device audio
-  still requires real validation.
+  Denied storage degrades to session memory. Restore position only on user
+  action; navigation/reload never jumps the page.
 - Code regression and strict generated snapshot validation precede data push.
   Recovery archives contain public tracked docs only and restore into an empty
   review folder. See `ROLLBACK.md`; rollback/merge/deploy require approval.
 
-### Desktop key-sentence playback (2026-10-13)
+### Source/media verification (2026-10-13)
 
-Source/media verification: use `SOURCE-MEDIA-QA.md` and its dated audit matrix.
+Use `SOURCE-MEDIA-QA.md` and its dated audit matrix.
 Count current configured feeds, not old baselines. Keep all-article integrity,
-sampled original fidelity, image load coverage, source health and player ordering
-separate. Quotes/tables and source revisions require explicit checks; hero/body
+sampled original fidelity, image load coverage and source health separate. Quotes/tables and source revisions require explicit checks; hero/body
 deduplication and category-grouped lists can explain apparent differences.
 The bounded media loop runs in the existing publisher cycle; see the QA runbook
 for CPU deadlines, checkpoint/backoff, pending notification and paid-call boundaries.
 Its one-time approval grants no future arbitrary release authority.
-
-`summary-player.js` displays existing `key_sentences` and shared homepage filters.
-The slim index omits these, so the player reads existing `articles.json` once on
-demand, with a 15-second abort and explicit retry after failure. Match ID, title,
-source, date and available body hash before using sentences. Missing sentences
-stay unavailable; never fall back to AI summaries or generate new analysis.
-It never fetches article bodies, calls AI, starts speech or marks items read. Its desktop
-view is separate from sorting and mobile navigation. One frame loop uses elapsed
-time and fractional positions. Hover/focus pause; background/view exit stop and
-return paused. Reduced motion starts paused; manual resume is explicit. Changed
-filters/content reset the queue paused, unchanged rerenders preserve position.
-Cards use DOM text nodes and encoded article IDs, with no HTML from source data.
-Existing publisher thumbnails appear left of the complete key sentences in the same
-scrolling card. The reserved 4:3 box contains the original image without cropping;
-missing/load-failed images keep explicit placeholders and stable geometry.
-Thumbnail URLs reject executable/data schemes, credentials and local/IP-literal
-targets. Loading is lazy/async with no-referrer; never invent or discover a fallback
-picture. No article-body fetch or new AI generation is involved.
 
 ### Source retention and search integrity (2026-10-22)
 
@@ -1126,7 +1091,7 @@ picture. No article-body fetch or new AI generation is involved.
 - The publication, media and generated-data gates require metadata/sidecar/body
   SHA256 equality and the complete homepage projection. Quote evidence remains
   independently checked. Reusing an extractor is not an original-fidelity oracle.
-- Desktop/mobile/player share metadata matching (NFKC, case/space normalization,
+- Desktop/mobile share metadata matching (NFKC, case/space normalization,
   AND terms and quoted phrases), filters before duplicate presentation, and counts
   of matching records/cards. All matches remain reachable via existing scrolling
   or search pagination. IME composition preserves focus and waits for completion;
