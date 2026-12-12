@@ -75,6 +75,9 @@ eligible list，同一個 run 入面 3 篇撞正同一 keyword 照樣齊齊送�
 **2026-07-22 索性停用慢速通道**：用戶覺得同快速通道職能重疊。留返 module 同
 test 冇刪，`SLOW_KEYWORD_ALERTS_ENABLED` 一行 flip 就返到轉頭。
 
+**2026-12-12 刪走慢速通道**：停用咗近五個月冇人想返，owner 確認刪。
+`keyword_alert.py` 淨係留低 parse 清單同 vault sync（俾 fast_watch.py 用）。
+
 **2026-07-25 發現停用有副作用**：見 [GitHub cron](#github-cron)。
 
 ⚠️ **Test isolation 陷阱重複出現咗兩次**（`KEYWORD_CONTEXT` 一次、
