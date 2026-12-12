@@ -518,10 +518,12 @@
     }
     // 話題 filter 生效時提供顯眼嘅退出方式——手機由話題 chip 跳過嚟，
     // 冇呢個掣就唔知自己身處 filter 狀態、更加唔知點返出去。
-    $("resultCount").innerHTML = state.topic
-      ? `${list.length} 篇 <button class="clear-filter" id="clearTopic" type="button">✕ 清除話題</button>`
-      : (state.entity
-        ? `${list.length} 篇 <button class="clear-filter" id="clearEntity" type="button">✕ 清除焦點</button>`
+    // 次序要同下面 feedTitle 一樣（焦點先、話題後），標題同清除掣先唔會
+    // 各講各。
+    $("resultCount").innerHTML = state.entity
+      ? `${list.length} 篇 <button class="clear-filter" id="clearEntity" type="button">✕ 清除焦點</button>`
+      : (state.topic
+        ? `${list.length} 篇 <button class="clear-filter" id="clearTopic" type="button">✕ 清除話題</button>`
         : `${state.matchCount} 篇匹配報道 · ${list.length} 張卡`);
     if (state.loaded === false) $('resultCount').textContent = '正在讀取文章資料';
     // 「分類重點」只喺真係 render sections 嗰陣先啱；手機時間線係平鋪，
@@ -849,14 +851,18 @@
 
   function syncStateFromMobile() {
     // 來源篩選只喺「分類」mode 生效——「最新」mode 係全部來源嘅時間線。
+    // 話題同今日焦點都係「臨時聚焦」：手機一轉 view／分類就清走，唔好
+    // 靜靜哋留住同新揀嘅分類 AND 埋。
     if (state.mobile.view === "ai") {
       state.mode = "critical";
       state.topic = "";
+      state.entity = "";
       state.category = state.mobile.aiMode === "category" ? state.mobile.aiCat : "全部";
       state.source = state.mobile.aiMode === "category" ? state.mobile.aiSource : "";
     } else if (state.mobile.view === "home") {
       state.mode = "latest";
       state.topic = "";
+      state.entity = "";
       state.category = state.mobile.homeMode === "category" ? state.mobile.homeCat : "全部";
       state.source = state.mobile.homeMode === "category" ? state.mobile.homeSource : "";
     }
@@ -1091,6 +1097,7 @@
         state.category = sourceButton.dataset.category;
         state.source = sourceButton.dataset.source;
         state.topic = "";
+        state.entity = "";
         state.openCategories.add(state.category);
         renderAll();
         showHomeOnMobile();
@@ -1103,6 +1110,7 @@
       state.category = category;
       state.source = "";
       state.topic = "";
+      state.entity = "";
       if (wasOpen) {
         state.openCategories.delete(category);
       } else {
@@ -1125,6 +1133,9 @@
       showHomeOnMobile();
       state.preTopicFilter = { category: state.category, source: state.source };
       state.topic = button.dataset.topic;
+      // 話題同今日焦點只可以揀一個：兩個一齊會 AND 埋變 0 篇，標題又顯示
+      // 焦點、計數掣顯示話題（2026-12-12 owner 截圖：特朗普・焦點 0 篇）。
+      state.entity = "";
       state.category = "全部";
       state.source = "";
       state.query = "";
@@ -1135,8 +1146,12 @@
       const button = event.target.closest("button[data-entity]");
       if (!button) return;
       const picked = button.dataset.entity;
-      state.entity = state.entity === picked ? "" : picked;
+      const next = state.entity === picked ? "" : picked;
+      // 同話題一樣「先切 view、後 set」：syncStateFromMobile 會清走焦點。
       showHomeOnMobile();
+      state.entity = next;
+      state.topic = "";
+      state.preTopicFilter = null;
       renderAll();
     });
     $("modeNav").addEventListener("click", (event) => {
@@ -1197,6 +1212,7 @@
         showHomeOnMobile();
         state.preTopicFilter = { category: state.category, source: state.source };
         state.topic = topicBtn.dataset.searchTopic;
+        state.entity = "";
         state.category = "全部";
         state.source = "";
         state.query = "";
