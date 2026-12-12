@@ -41,6 +41,7 @@ rss-news/
 │   ├── article.html      # 文章閱讀頁
 │   ├── js/
 │   │   ├── index.js      # 列表頁邏輯（搜尋 / tab / AI 功能）
+│   │   ├── for-you.js    # 為你推介：喺裝置度按閱讀紀錄 + similar.json 揀文（唔上傳）
 │   │   ├── article.js    # 文章閱讀邏輯（進度/swipe nav/next article）；正文關鍵句 highlight 喺 article-reading.js（朗讀 2026-12-12 已刪）
 │   │   └── common.js     # 共用工具
 │   ├── css/
@@ -830,6 +831,23 @@ generate 咗但冇出街：
 `renderEntities()` 每類顯示數（test 守住）；每個摘要睇最新 8 篇，signature
 只 hash 呢 8 篇同佢哋嘅 provenance。之前每類寫 20 個、signature hash 晒全部
 member，每次 build 重寫 39–45 個摘要（每日 ~3,000 個 request），首頁得 6 個見到。
+
+### 為你推介（`docs/js/for-you.js`，2026-12-12）
+
+首頁頂（早報下面）最多三篇，全部喺裝置計：讀者狀態（`reader-state.js`）做興趣，
+`similar.json`（embed.py 嘅 cosine top-5，再行多一層鄰居）揀候選。唔上傳、唔叫 API。
+
+- **興趣訊號**：碌過正文 15% 以上（`position`）、標已讀、稍後讀；72 小時內先計，
+  24 小時後減半。單單開過唔算（reader state 冇記「開過」）。
+- 興趣池用成份 index（`state.allArticles`，30 小時），**候選**只揀 24 小時內、未讀、
+  唔係 `duplicate_of` 嘅文。冇閱讀紀錄就唔攞 `similar.json`（~190 KB）。
+- **同一單新聞唔推**：同 cluster、duplicate、標題雙字重疊 ≥ 0.3，或者互為
+  similar 鄰居兼重疊 ≥ 0.15（兩篇「旺角後巷煙頭」標題只重疊 21%）。推介之間都用
+  同一條規則去重。少過兩篇就成張卡收埋。
+- ⚠️ `.for-you-list` 要保留 `grid-template-columns: minmax(0, 1fr)`：出處嗰行係
+  `nowrap`，冇呢個 grid 欄會撐闊，標題喺卡外斷行、右邊啲字俾人切走（外屏 382 實測）。
+- 測試：`tests/test_for_you.py`（排序，Node）、`tests/test_for_you_browser.py`（卡、
+  冇紀錄唔下載、收埋記得、手機只喺時間線出）。
 
 ### 實體別名合併（`entity_digest.ENTITY_ALIASES`）
 
