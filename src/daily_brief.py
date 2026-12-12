@@ -10,7 +10,9 @@ top stories，寫一段早報同 4 至 6 條重點：
 冇用。生成同通知分開記錄：同一日唔會為咗通知失敗而再俾錢重寫；通知失敗
 會喺之後嘅 build 用已存文字重試，過咗中午就唔再推（早報過時）。
 
-成本：一日一個 request（最多再試一次）。⚠️ daily_brief.json 一定要喺
+成本：正常一日一個 request；壞輸出／API 錯最多再試，一日封頂
+MAX_DAILY_REQUESTS 個（Codex review：唔記低嘅話每個 build 都會再俾錢）。
+⚠️ daily_brief.json 一定要喺
 update.yml 嘅 stage_outputs() 入面，唔係每次 checkout 清零，每個 build
 都會重寫兼重推。
 """
@@ -33,8 +35,10 @@ SITE_URL = "https://dllmdllm.github.io/rss-news/"
 HKT = timezone(timedelta(hours=8))
 # 早過呢個鐘數唔生成：等夜晚嘅新聞沉澱，亦唔會喺 ntfy 靜音時段推。
 GENERATE_AFTER_HOUR = 7
-# 過咗呢個鐘數就唔再重試推送（前端都係中午收起早報卡）。
+# 過咗呢個鐘數就唔再生成或者重試推送（前端都係中午收起早報卡）。
 DELIVER_BEFORE_HOUR = 12
+# 每日最多真正發出嘅 request：壞輸出／API 錯唔會令之後每個 build 都再俾錢。
+MAX_DAILY_REQUESTS = 4
 TOP_N = 15
 MIN_ARTICLES = 5
 VERSION = "b2"
@@ -157,10 +161,19 @@ def parse_brief(raw: str, valid_ids: set) -> dict | None:
 
 
 def should_generate(existing: dict, now: datetime) -> bool:
-    if now.hour < GENERATE_AFTER_HOUR:
+    if not (GENERATE_AFTER_HOUR <= now.hour < DELIVER_BEFORE_HOUR):
         return False
     return not (existing.get("date") == now.strftime("%Y-%m-%d")
                 and existing.get("text") and existing.get("highlights"))
+
+
+def requests_today(existing: dict, now: datetime) -> int:
+    if existing.get("attempt_date") != now.strftime("%Y-%m-%d"):
+        return 0
+    try:
+        return max(0, int(existing.get("requests") or 0))
+    except (TypeError, ValueError):
+        return MAX_DAILY_REQUESTS
 
 
 def ntfy_text(brief: dict, now: datetime) -> str:
@@ -194,23 +207,28 @@ async def _deliver(session: aiohttp.ClientSession, payload: dict, now: datetime)
         print(f"[brief] ntfy HTTP {status}; delivery stays pending")
 
 
-async def _generate(session: aiohttp.ClientSession, user_text: str, valid_ids: set) -> dict | None:
-    for attempt in range(2):
+async def _generate(session: aiohttp.ClientSession, user_text: str, valid_ids: set,
+                    allowed: int) -> tuple[dict | None, int]:
+    """Returns (brief, requests actually sent). A circuit-open reply sends nothing."""
+    sent = 0
+    for attempt in range(min(2, allowed)):
         raw, err, status = await post_messages(
             session, system=SYSTEM_PROMPT, user_text=user_text,
             max_tokens=1200, timeout=60, connect=15,
             metadata={"stage": "daily_brief"})
+        if (err or {}).get("type") != "circuit_open":
+            sent += 1
         if err:
             print(f"[brief] API error (attempt {attempt + 1}): {status} {err.get('type')}")
-            if attempt == 0 and should_retry(err, status):
+            if attempt == 0 and should_retry(err, status) and sent < allowed:
                 await asyncio.sleep(5)
                 continue
-            return None
+            return None, sent
         brief = parse_brief(raw, valid_ids)
         if brief:
-            return brief
+            return brief, sent
         print(f"[brief] unusable output (attempt {attempt + 1})")
-    return None
+    return None, sent
 
 
 async def generate_daily_brief(articles: list, *, now: datetime | None = None) -> None:
@@ -229,13 +247,25 @@ async def generate_daily_brief(articles: list, *, now: datetime | None = None) -
         if len(picked) < MIN_ARTICLES:
             print(f"[brief] skipped: only {len(picked)} summarised articles in the last 24h")
             return
+        used = requests_today(existing, now)
+        if used >= MAX_DAILY_REQUESTS:
+            print(f"[brief] skipped: {used} requests already spent today")
+            return
         user_text = build_user_text(picked)
-        brief = await _generate(session, user_text, {a["id"] for a in picked})
+        brief, sent = await _generate(session, user_text, {a["id"] for a in picked},
+                                      MAX_DAILY_REQUESTS - used)
+        today = now.strftime("%Y-%m-%d")
         if not brief:
-            print("[brief] failed: keeping the previous daily_brief.json")
+            if sent:
+                # Persist the spend so later builds cannot keep paying today;
+                # the previous brief's own fields stay untouched.
+                _save({**existing, "attempt_date": today, "requests": used + sent})
+            print("[brief] failed: keeping the previous brief")
             return
         payload = {
-            "date": now.strftime("%Y-%m-%d"),
+            "date": today,
+            "attempt_date": today,
+            "requests": used + sent,
             "generated_at": now.isoformat(),
             "version": VERSION,
             "model": LLM_MODEL,

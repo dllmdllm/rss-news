@@ -718,7 +718,11 @@ workflow 再密都冇用。
 
 07:00 HKT 之後第一個 build 用 OpenAI 綜合過去 24 小時 top stories（有 AI 摘要、
 每 cluster 一篇、按 score 排、最多 15 篇）寫一段早報同 3 至 6 條重點，存
-`daily_brief.json`，用 ntfy 推一次。成本：一日一個 request（壞輸出最多再試一次）。
+`daily_brief.json`，用 ntfy 推一次。成本：正常一日一個 request。
+
+- **每日封頂 `MAX_DAILY_REQUESTS`（4）個真正發出嘅 request**，用量記喺
+  `attempt_date`／`requests`：壞輸出或 API 錯唔會令之後每個 build 都再俾錢
+  （Codex review 2026-12-12）。circuit open 冇發 request，唔計。12:00 之後唔生成。
 
 - **同一日唔會為咗通知重新生成**：ntfy 失敗留 `ntfy_delivery_pending`，之後嘅
   build 用已存文字重試，過咗 12:00 唔再推（前端都係中午收起早報卡）。

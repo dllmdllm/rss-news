@@ -124,7 +124,40 @@ def test_unusable_output_is_retried_once_then_skipped(sandbox):
     calls, replies = sandbox
     replies.extend([('垃圾', {}, 200), ('仍然垃圾', {}, 200)])
     asyncio.run(DB.generate_daily_brief([_article(i) for i in range(6)], now=MORNING))
-    assert len(calls['ai']) == 2 and not DB.OUTPUT_PATH.exists()
+    saved = _saved()
+    assert len(calls['ai']) == 2 and not saved.get('text') and saved['requests'] == 2
+
+
+def test_failed_generation_records_spend_and_stops_at_the_daily_cap(sandbox):
+    calls, replies = sandbox
+    DB.OUTPUT_PATH.write_text(json.dumps({'date': '2026-12-11', 'text': '舊', 'highlights': [{'point': 'x', 'id': ''}]}), encoding='utf-8')
+    replies.extend([('垃圾', {}, 200)] * 10)
+    rows = [_article(i) for i in range(6)]
+    for minutes in (0, 30, 60, 90):
+        asyncio.run(DB.generate_daily_brief(rows, now=MORNING + timedelta(minutes=minutes)))
+    saved = _saved()
+    assert len(calls['ai']) == DB.MAX_DAILY_REQUESTS == saved['requests']
+    assert saved['date'] == '2026-12-11' and saved['text'] == '舊'
+    # A new day starts a fresh budget.
+    tomorrow = [{**row, 'date': (datetime.fromisoformat(row['date']) + timedelta(days=1)).isoformat()} for row in rows]
+    asyncio.run(DB.generate_daily_brief(tomorrow, now=MORNING + timedelta(days=1)))
+    assert len(calls['ai']) == DB.MAX_DAILY_REQUESTS + 2
+
+
+def test_circuit_open_costs_nothing_and_retries_next_build(sandbox):
+    calls, replies = sandbox
+    replies.extend([('', {'type': 'circuit_open'}, 0)])
+    rows = [_article(i) for i in range(6)]
+    asyncio.run(DB.generate_daily_brief(rows, now=MORNING))
+    assert not DB.OUTPUT_PATH.exists()
+    asyncio.run(DB.generate_daily_brief(rows, now=MORNING + timedelta(minutes=30)))
+    assert _saved()['text'] and _saved()['requests'] == 1
+
+
+def test_no_generation_after_noon(sandbox):
+    calls, _ = sandbox
+    asyncio.run(DB.generate_daily_brief([_article(i) for i in range(6)], now=MORNING.replace(hour=12, minute=5)))
+    assert not calls['ai'] and not DB.OUTPUT_PATH.exists()
 
 
 def test_too_few_articles_skips_without_a_request(sandbox):
