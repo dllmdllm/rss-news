@@ -307,7 +307,12 @@
       display: block;
       align-self: start;
     }
+    /* width: 100% 唔可以拎走：aspect-ratio 加 max-height 會將高度上限
+       換算成闊度上限（240px → 427／480px），卡一闊過呢個數，張圖就停喺
+       左邊、右邊留一大片空白（2026-12-12 owner 截圖）。寫死闊度之後只係
+       高度封頂，object-fit: cover 裁走上下。 */
     .lead-media {
+      width: 100%;
       aspect-ratio: 16 / 8;
       max-height: 240px;
       background: #222831;
@@ -1230,14 +1235,14 @@
       box-shadow: 0 -10px 28px rgba(0, 0, 0, .12);
     }
 
-    /* 901–1280px（細 laptop / iPad landscape）：唔夠位擺 brief 側欄，
-       .main 收成單欄兼藏起 brief（內容同 feed 重複）。Scoped 至 901px 以上，
+    /* 801–1280px（細 laptop / iPad landscape）：唔夠位擺 brief 側欄，
+       .main 收成單欄兼藏起 brief（內容同 feed 重複）。Scoped 至 801px 以上，
        因為 mobile AI view 會重用 .brief。 */
-    @media (min-width: 901px) and (max-width: 1280px) {
+    @media (min-width: 801px) and (max-width: 1280px) {
       .main { grid-template-columns: minmax(0, 1fr); }
       .main > .brief { display: none; }
     }
-    @media (min-width: 901px) and (max-width: 1080px) {
+    @media (min-width: 801px) and (max-width: 1080px) {
       .category-section,
       .feed.feed-grid { grid-template-columns: 1fr; }
     }
@@ -1252,8 +1257,10 @@
     /* 摺疊機內屏打橫（iPhone Duo 951px）、iPad 打直等闊度：三欄令中間得
        ~460px，topbar 個 300px「優先／最新／綜合」壓住搜尋同細中大，左欄
        「全部」直排斷字（2026-12-12 owner 話完全不可接受）。改做兩欄：
-       分類變正文頂一行可以打橫碌嘅 chip，AI 工作台留喺右欄。 */
-    @media (min-width: 901px) and (max-width: 1180px) {
+       分類變正文頂一行可以打橫碌嘅 chip，AI 工作台留喺右欄。
+       下限係 801 唔係 901：Safari 開咗垂直分頁會食 ~85px，內屏打橫得返
+       ~866px，用 901 就會跌返手機版（底部 tab bar 喺打橫得 ~585px 高）。 */
+    @media (min-width: 801px) and (max-width: 1180px) {
       .app {
         grid-template-columns: minmax(0, 1fr) 300px;
         grid-template-areas: "side ai" "main ai";
@@ -1305,7 +1312,13 @@
       .topbar { grid-template-columns: minmax(0, 1fr) auto; }
       .mode button { padding: 7px 8px; }
     }
-    @media (max-width: 900px) {
+    /* 801–900px（即係打橫開咗垂直分頁）：「優先／最新／綜合」連 emoji 要
+       ~260px，搜尋格會縮到得 60–130px。收起 emoji 換返 ~70px 俾搜尋格，
+       topbar 照樣一行（sticky，打橫得 ~585px 高，兩行太食位）。 */
+    @media (min-width: 801px) and (max-width: 900px) {
+      .mode-icon { display: none; }
+    }
+    @media (max-width: 800px) {
       body { padding-bottom: calc(54px + env(safe-area-inset-bottom)); }
       .app { display: block; }
       .side, .ai, .main { display: none; }
@@ -1443,9 +1456,9 @@
           </div>
         </div>
         <div class="mode" id="modeNav">
-          <button data-mode="critical">🔥 優先</button>
-          <button data-mode="latest" class="active">🕒 最新</button>
-          <button data-mode="balanced">⚖️ 綜合</button>
+          <button data-mode="critical"><span class="mode-icon" aria-hidden="true">🔥 </span>優先</button>
+          <button data-mode="latest" class="active"><span class="mode-icon" aria-hidden="true">🕒 </span>最新</button>
+          <button data-mode="balanced"><span class="mode-icon" aria-hidden="true">⚖️ </span>綜合</button>
         </div>
       </div>
 
@@ -1591,7 +1604,7 @@
       // Mobile view classes only make sense under the mobile breakpoint.
       // Adding them on desktop used to blank the page whenever a stale
       // mobile.view survived in localStorage.
-      if (!window.matchMedia("(max-width: 900px)").matches) return;
+      if (!window.matchMedia("(max-width: 800px)").matches) return;
       // Guard: if settings view is requested but the aside is missing
       // (e.g. iOS Safari serving stale cached HTML from before mobile-settings
       // was deployed), fall back to home to avoid the black-screen state where
@@ -1661,7 +1674,7 @@
   <script src="js/event-reading.js"></script>
   <script src="js/reader-updates.js"></script>
   <script src="js/source-evidence.js"></script>
-  <script src="js/index.js?v=20261212-prune"></script>
+  <script src="js/index.js?v=20261212-tabs"></script>
 </body>
 </html>
 

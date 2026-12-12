@@ -460,8 +460,8 @@
     /* 摺疊機內屏打橫（iPhone Duo 951px）、iPad 打直等闊度：三欄會將正文擠到
        得 ~270px（「大」字體下左 280 + 右 400），閱讀時間一字一行（2026-12-12
        owner 截圖）。改做兩欄：正文 + 右欄；左欄嘅「同來源新聞」排喺右欄下面，
-       返回掣搬去工具列。 */
-    @media (min-width: 901px) and (max-width: 1180px) {
+       返回掣搬去工具列。下限 801：Safari 垂直分頁食 ~85px，打橫得 ~866px。 */
+    @media (min-width: 801px) and (max-width: 1180px) {
       :root { --rail-width: 320px; }
       body.fs-small { --rail-width: 300px; }
       body.fs-large { --rail-width: 340px; }
@@ -504,7 +504,7 @@
       .toolbar-actions { flex-wrap: nowrap; }
       .tool { white-space: nowrap; }
     }
-    @media (max-width: 900px) {
+    @media (max-width: 800px) {
       .app {
         display: flex;
         flex-direction: column;

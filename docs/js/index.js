@@ -415,7 +415,7 @@
   // category grid ends short, leaving the brief column visually orphaned.
   function fillCategoriesToMatchBrief() {
     if (state.query.trim() || state.topic || state.category !== "全部" || state.source || state.entity || state.readingStatus !== "all") return;
-    if (window.matchMedia && !window.matchMedia("(min-width: 901px)").matches) return;
+    if (window.matchMedia && !window.matchMedia("(min-width: 801px)").matches) return;
     const brief = document.querySelector(".brief");
     const feed = $("feed");
     if (!brief || !feed) return;
@@ -843,7 +843,7 @@
   }
 
   function showHomeOnMobile() {
-    if (window.matchMedia && !window.matchMedia("(max-width: 900px)").matches) return;
+    if (window.matchMedia && !window.matchMedia("(max-width: 800px)").matches) return;
     switchMobileView("home");
   }
 
@@ -863,7 +863,7 @@
   }
 
   function isMobile() {
-    return window.matchMedia && window.matchMedia("(max-width: 900px)").matches;
+    return window.matchMedia && window.matchMedia("(max-width: 800px)").matches;
   }
 
   function updateMobileSubUi() {
@@ -878,7 +878,7 @@
       (state.mobile.view === "ai" && state.mobile.aiMode === "category");
     document.body.classList.toggle("cat-chips-on", showChips);
     // AI tab 三個分頁各自對應一個 body class（CSS 喺 index.html 嘅
-    // @media (max-width: 900px) 入面）：analysis 顯示 .ai 分析欄收起 .main，
+    // @media (max-width: 800px) 入面）：analysis 顯示 .ai 分析欄收起 .main，
     // priority / category 就喺 .brief 入面二選一顯示。
     const onAi = state.mobile.view === "ai";
     for (const mode of ["priority", "category", "analysis"]) {
@@ -1066,9 +1066,9 @@
     } else {
       updateMobileSubUi();
     }
-    // 跨過 900px breakpoint 時同步 mobile view class：desktop → mobile 冇呢步
+    // 跨過 800px breakpoint 時同步 mobile view class：desktop → mobile 冇呢步
     // 嘅話三欄全部 display:none，成頁空白直到 reload。
-    const mq = window.matchMedia && window.matchMedia("(max-width: 900px)");
+    const mq = window.matchMedia && window.matchMedia("(max-width: 800px)");
     if (mq && typeof mq.addEventListener === "function") {
       mq.addEventListener("change", (event) => {
         if (event.matches) {
