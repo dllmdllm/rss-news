@@ -16,8 +16,6 @@ const SHELL   = [
   "./js/reader-updates.js",
   "./js/source-evidence.js",
   "./js/index.js",
-  "./js/summary-player.js",
-  "./css/summary-player.css",
   "./css/reader-loop.css",
   "./css/categories.css",
   "./js/article.js",

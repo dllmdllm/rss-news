@@ -1,4 +1,4 @@
-"""Local fixtures, mocked browser speech; no network TTS or production data."""
+"""Local fixtures; no production data. Speech is mocked only to prove pages stay silent."""
 import pytest
 from test_browser_smoke import _body_record, browser, news_data, _route_data, _static_server
 
@@ -45,7 +45,6 @@ def test_local_status_preferences_and_manual_resume_without_autoplay(browser, ne
         page.locator('#readerRead').click()
         page.locator('#fontSmall').click()
         page.locator('#highlightToggle').click()
-        page.locator('#articleTtsRate').select_option('1.2')
         page.evaluate("scrollTo(0, document.querySelector('#content').offsetTop + 1500)")
         page.wait_for_function("RssReaderState.articleState('a0').position > 0")
         position = page.evaluate("RssReaderState.articleState('a0').position")
@@ -55,52 +54,12 @@ def test_local_status_preferences_and_manual_resume_without_autoplay(browser, ne
         assert page.locator('#readerRead').get_attribute('aria-pressed') == 'true'
         assert page.locator('#fontSmall').get_attribute('aria-pressed') == 'true'
         assert page.locator('#highlightToggle').get_attribute('aria-pressed') == 'false'
-        assert page.locator('#articleTtsRate').input_value() == '1.2'
         assert page.evaluate('ttsCalls.length') == 0
         assert page.evaluate("RssReaderState.articleState('a0').position") == position
         page.locator('#readerResume').click()
         assert page.evaluate('scrollY') > 1000
         assert page.locator('#readerSaveLater').count() == 0
         assert page.evaluate("RssReaderState.articleState('a0').saved")
-        context.close()
-
-
-@pytest.mark.parametrize('width', [390, 1280])
-def test_chunk_seek_pause_navigation_and_saved_queue_are_silent_on_reload(browser, news_data, width):
-    with _static_server() as base:
-        context = browser.new_context(viewport={'width': width, 'height': 900}, service_workers='block')
-        page = context.new_page()
-        _route_data(page, news_data)
-        _long_body(page, news_data)
-        _speech(page)
-        page.goto(base + '/article.html?id=a0')
-        page.locator('#content strong').wait_for()
-        assert int(page.locator('#articleTtsSeek').get_attribute('max')) > 5
-        page.locator('#articleTtsNext').click()
-        assert page.locator('#articleTtsSeek').input_value() == '1'
-        assert page.evaluate('ttsCalls.length') == 0
-        page.locator('#articleTts').click()
-        assert page.evaluate('ttsCalls.length') == 1
-        first = page.evaluate('ttsCalls[0]')
-        page.evaluate('window.oldUtterance=currentUtterance')
-        page.locator('#articleTtsNext').click()
-        assert page.evaluate('ttsCalls.length') == 2
-        assert page.evaluate('ttsCalls[1]') != first
-        page.evaluate('oldUtterance.onend()')
-        assert page.evaluate('ttsCalls.length') == 2
-        page.locator('#articleTtsPause').click()
-        page.locator('#articleTtsPrevious').click()
-        assert page.evaluate('ttsCalls.length') == 2
-        assert page.locator('#articleTtsPause').is_disabled()
-        index = page.locator('#articleTtsSeek').input_value()
-        page.reload()
-        page.locator('#content strong').wait_for()
-        assert page.locator('#articleTtsSeek').input_value() == index
-        assert page.evaluate('ttsCalls.length') == 0
-        page.locator('#articleTts').click()
-        page.evaluate("dispatchEvent(new Event('pagehide'))")
-        assert page.evaluate('didCancel')
-        assert page.locator('#articleTts').get_attribute('aria-pressed') == 'false'
         context.close()
 
 
@@ -136,12 +95,6 @@ def test_loaded_reader_keeps_local_actions_offline_and_isolates_articles(browser
         page.locator('#content strong').wait_for()
         context.set_offline(True)
         page.locator('#readerRead').click()
-        page.locator('#articleTts').click()
-        page.evaluate('window.oldUtterance = currentUtterance')
-        assert page.evaluate('ttsCalls.length') == 1
-        page.locator('#articleTts').click()
-        page.evaluate('oldUtterance.onend()')
-        assert page.evaluate('ttsCalls.length') == 1
         assert page.evaluate("RssReaderState.articleState('a0').saved")
         assert page.locator('#readerSaveLater').count() == 0
         context.set_offline(False)
@@ -158,36 +111,7 @@ def test_loaded_reader_keeps_local_actions_offline_and_isolates_articles(browser
         context.close()
 
 
-def test_completed_queue_shows_last_segment_then_replays_only_on_click(browser, news_data):
-    with _static_server() as base:
-        context = browser.new_context(service_workers='block')
-        page = context.new_page()
-        _route_data(page, news_data)
-        _long_body(page, news_data)
-        _speech(page)
-        page.goto(base + '/article.html?id=a0')
-        page.locator('#content strong').wait_for()
-        total = int(page.locator('#articleTtsSeek').get_attribute('max')) + 1
-        page.locator('#articleTts').click()
-        page.evaluate('(total) => { for(let i=0;i<total;i++) currentUtterance.onend(); }', total)
-        assert page.locator('#articleTtsStatus').inner_text() == '朗讀完畢'
-        assert page.locator('#articleTtsProgress').inner_text() == f'{total} / {total} 段'
-        assert page.evaluate("RssReaderState.articleState('a0').tts.index") == 0
-        count = page.evaluate('ttsCalls.length')
-        page.locator('#articleTts').click()
-        assert page.locator('#articleTtsProgress').inner_text() == f'1 / {total} 段'
-        assert page.evaluate('ttsCalls.length') == count + 1
-        assert page.evaluate('ttsCalls[0] === ttsCalls[ttsCalls.length - 1]')
-        page.reload()
-        page.locator('#content strong').wait_for()
-        assert page.evaluate('ttsCalls.length') == 0
-        page.locator('#articleTts').click()
-        assert page.locator('#articleTtsProgress').inner_text() == f'1 / {total} 段'
-        assert page.evaluate('ttsCalls.length') == 1
-        context.close()
-
-
-def test_two_tabs_sync_read_state_preserve_saved_data_position_and_speech(browser, news_data):
+def test_two_tabs_sync_read_state_preserve_saved_data_position_and_silence(browser, news_data):
     with _static_server() as base:
         context = browser.new_context(service_workers='block')
         first, second = context.new_page(), context.new_page()
@@ -197,12 +121,10 @@ def test_two_tabs_sync_read_state_preserve_saved_data_position_and_speech(browse
             _speech(page)
             page.goto(base + '/article.html?id=a0')
             page.locator('#content strong').wait_for()
-        first.locator('#articleTtsNext').click()
         first.evaluate("scrollTo(0, document.querySelector('#content').offsetTop + 1500)")
         first.wait_for_function("RssReaderState.articleState('a0').position > 0")
         first.evaluate('window.didCancel=false')
         scroll = first.evaluate('scrollY')
-        queue = first.locator('#articleTtsSeek').input_value()
 
         second.locator('#readerRead').click()
         first.wait_for_function("document.querySelector('#readerRead').getAttribute('aria-pressed') === 'true'")
@@ -213,7 +135,6 @@ def test_two_tabs_sync_read_state_preserve_saved_data_position_and_speech(browse
         first.wait_for_function("RssReaderState.articleState('a0').saved")
         assert first.locator('#readerSaveLater').count() == 0
         assert first.evaluate('scrollY') == scroll
-        assert first.locator('#articleTtsSeek').input_value() == queue
         assert first.evaluate('ttsCalls.length') == 0
         assert not first.evaluate('didCancel')
 

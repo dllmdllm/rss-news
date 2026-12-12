@@ -1,4 +1,4 @@
-"""Browser lifecycle/state regressions; local fixtures, no physical audio claim."""
+"""Browser lifecycle/state regressions; local fixtures."""
 import functools
 import http.server
 import json
@@ -8,51 +8,6 @@ import threading
 
 import pytest
 from test_browser_smoke import browser, news_data, _route_data, _static_server
-
-
-@pytest.mark.parametrize('action', ['stop', 'seek', 'mode', 'rate'])
-def test_paused_global_engine_restarts_only_on_play(browser, news_data, action):
-    with _static_server() as base:
-        page = browser.new_page(service_workers='block')
-        _route_data(page, news_data)
-        page.add_init_script('''
-          window.enginePaused=false; window.starts=0;
-          Object.defineProperty(speechSynthesis,'paused',{get:()=>enginePaused});
-          speechSynthesis.getVoices=()=>[];
-          speechSynthesis.pause=()=>{enginePaused=true};
-          speechSynthesis.resume=()=>{enginePaused=false};
-          speechSynthesis.cancel=()=>{};
-          speechSynthesis.speak=u=>{window.currentUtterance=u;if(!enginePaused){starts++;u.onstart?.()}};
-        ''')
-        page.goto(base + '/article.html?id=a0')
-        page.locator('#content strong').wait_for()
-        assert page.evaluate('starts') == 0
-        page.locator('#articleTts').click()
-        page.locator('#articleTtsPause').click()
-        if action == 'stop': page.locator('#articleTts').click()
-        elif action == 'seek': page.locator('#articleTtsSeek').dispatch_event('change')
-        else: page.locator('#articleTtsMode' if action == 'mode' else '#articleTtsRate').select_option('summary' if action == 'mode' else '1.2')
-        assert page.evaluate('enginePaused && starts === 1')
-        page.locator('#articleTts').click()
-        assert page.evaluate('!enginePaused && starts === 2')
-        assert page.locator('#articleTtsStatus').inner_text() == '朗讀中'
-        page.close()
-
-
-def test_no_speech_start_has_bounded_honest_status(browser, news_data):
-    with _static_server() as base:
-        page = browser.new_page(service_workers='block')
-        page.clock.install()
-        _route_data(page, news_data)
-        page.add_init_script('speechSynthesis.speak=()=>{};speechSynthesis.cancel=()=>{};')
-        page.goto(base + '/article.html?id=a0')
-        page.locator('#content strong').wait_for()
-        page.locator('#articleTts').click()
-        assert page.locator('#articleTtsStatus').inner_text() == '正在啟動朗讀'
-        page.clock.fast_forward(5100)
-        assert '未能開始' in page.locator('#articleTtsStatus').inner_text()
-        assert page.locator('#articleTts').get_attribute('aria-pressed') == 'false'
-        page.close()
 
 
 def test_stalled_optional_requests_never_gate_primary_body(browser, news_data):

@@ -111,42 +111,6 @@ def test_index_and_article_pages_render_in_browser(browser, news_data, width):
         context.close()
 
 
-def test_article_tts_start_pause_stop_and_error(browser, news_data):
-    with _static_server() as base_url:
-        context = browser.new_context(service_workers='block')
-        page = context.new_page()
-        _route_data(page, news_data)
-        page.add_init_script("""
-          window.ttsCalls = [];
-          window.speechSynthesis.speak = u => { window.currentUtterance = u; ttsCalls.push(u.text); };
-          window.speechSynthesis.cancel = () => { window.cancelled = true; };
-          window.speechSynthesis.pause = () => { window.didPause = true; };
-          window.speechSynthesis.resume = () => { window.didResume = true; };
-        """)
-        page.goto(base_url + '/article.html?id=a0')
-        page.locator('#content strong').wait_for()
-        page.locator('#articleTts').click()
-        assert '今日有重要消息' in page.evaluate('ttsCalls[0]')
-        page.locator('#articleTtsPause').click()
-        assert page.evaluate('window.didPause')
-        page.locator('#articleTtsPause').click()
-        assert page.evaluate('window.didResume')
-        page.evaluate('window.oldUtterance = window.currentUtterance')
-        page.locator('#articleTts').click()
-        assert page.evaluate('window.cancelled')
-        assert page.locator('#articleTtsPause').is_disabled()
-        page.locator('#articleTtsMode').select_option('summary')
-        page.locator('#articleTts').click()
-        assert '第一個重點' in page.evaluate('ttsCalls[ttsCalls.length - 1]')
-        count = page.evaluate('ttsCalls.length')
-        page.evaluate('window.oldUtterance.onend()')
-        assert page.evaluate('ttsCalls.length') == count
-        page.evaluate('window.currentUtterance.onerror()')
-        assert page.locator('#articleTtsStatus').inner_text() == '朗讀失敗，請再試'
-        assert page.locator('#articleTtsPause').is_disabled()
-        context.close()
-
-
 @pytest.mark.parametrize('has_image', [True, False])
 def test_partial_rss_content_notice(browser, news_data, has_image):
     with _static_server() as base_url:
@@ -166,7 +130,6 @@ def test_partial_rss_content_notice(browser, news_data, has_image):
         notice.wait_for(state='visible')
         assert '未取得全文' in notice.inner_text()
         assert ('未提供可用圖片' in notice.inner_text()) == (not has_image)
-        assert page.locator('#articleTtsMode option[value="full"]').inner_text() == '現有內容'
         if has_image:
             page.wait_for_function('document.querySelector("#content img").naturalWidth > 0')
             assert page.locator('#content figcaption').inner_text() == '來源圖片說明'
@@ -287,43 +250,15 @@ def test_article_renders_with_storage_blocked_and_accessible_controls(browser, n
         context.close()
 
 
-def test_tts_voice_fallback_and_diagnostics(browser, news_data):
-    with _static_server() as base_url:
-        context = browser.new_context(service_workers='block')
-        page = context.new_page()
-        _route_data(page, news_data)
-        page.add_init_script("""
-          window.ttsCalls=[];
-          window.speechSynthesis.getVoices=()=>[];
-          window.speechSynthesis.speak=u=>{window.currentUtterance=u;ttsCalls.push(u);};
-          window.speechSynthesis.cancel=()=>{};
-        """)
-        page.goto(base_url + '/article.html?id=a0')
-        page.locator('#content strong').wait_for()
-        page.locator('#articleTts').click()
-        page.evaluate("currentUtterance.onerror({error:'language-unavailable'})")
-        assert page.evaluate('ttsCalls.length') == 2
-        assert page.evaluate('ttsCalls[0].text === ttsCalls[1].text')
-        page.evaluate('ttsCalls[0].onend()')
-        assert page.evaluate('ttsCalls.length') == 2
-        assert page.locator('#articleTtsStatus').get_attribute('data-voice') == 'browser-default'
-        page.evaluate("currentUtterance.onerror({error:'not-allowed'})")
-        assert 'not-allowed' in page.locator('#articleTtsStatus').inner_text()
-        assert page.evaluate('ttsCalls.length') == 2
-        assert page.locator('#articleTtsPause').is_disabled()
-        context.close()
-
-
 @pytest.mark.parametrize('width', [390, 1280])
-def test_production_index_projection_renders_mood(browser, news_data, width):
+def test_production_index_projection_renders_every_card(browser, news_data, width):
     # Exercise the actual build projection rather than returning full article rows
-    # for both endpoints, which previously concealed dropped sentiment fields.
+    # for both endpoints, which previously concealed fields dropped from the index.
     import ast
     source = (ROOT / 'build.py').read_text(encoding="utf-8")
     module = ast.parse(source)
     projection = next(node.value for node in ast.walk(module)
                       if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'index_payload' for t in node.targets))
-    news_data['articles'][2]['sentiment'] = 'negative'
     payload = news_data
     from src.index_projection import project_article
     index = eval(compile(ast.Expression(projection), str(ROOT / 'build.py'), 'eval'),
@@ -335,14 +270,14 @@ def test_production_index_projection_renders_mood(browser, news_data, width):
         page.route('**/data/articles_index.json', lambda route: route.fulfill(json=index))
         page.goto(base_url + '/index.html')
         page.locator('#feed a.card').first.wait_for()
-        assert page.locator('#moodCount').inner_text() == '3 篇'
-        assert '中性 67%' in page.locator('#moodBar').inner_text()
-        page.locator('#moodBar button[data-sentiment="neutral"]').dispatch_event('click')
+        if width == 390: page.locator('#mobileTabs [data-view="search"]').click()
+        page.locator('#search').fill('測試')
+        page.wait_for_function('document.querySelector("#resultCount").textContent.includes("篇匹配報道")')
         # The first matching article moves into leadStory; feed deliberately
         # skips it. Assert the full visible article set, not feed alone.
         links = page.locator('#leadStory > a, #feed a.card')
-        assert sorted(links.evaluate_all('(links) => links.map(a => a.getAttribute("href"))')) == ['article.html?id=a0', 'article.html?id=a1']
-        assert '2 篇' in page.locator('#resultCount').inner_text()
+        hrefs = sorted(set(links.evaluate_all('(links) => links.map(a => a.getAttribute("href"))')))
+        assert hrefs == sorted(f'article.html?id={a["id"]}' for a in index['articles'])
         context.close()
 
 

@@ -1,4 +1,4 @@
-/* Device-local reader state. No telemetry, account, network or automatic speech. */
+/* Device-local reader state. No telemetry, account or network. */
 (function () {
   const KEY = 'rss_reader_state_v1';
   const MAX_ARTICLES = 500;
@@ -26,8 +26,6 @@
       read: row.read === true, saved: row.saved === true,
       position: Math.max(0, Math.min(1, Number(row.position) || 0)),
       updated: Number(row.updated) || 0,
-      tts: { mode: row.tts?.mode === 'summary' ? 'summary' : 'full',
-        index: Math.max(0, Math.min(10000, Math.floor(Number(row.tts?.index) || 0))) },
     };
   }
   function articleState(id) {

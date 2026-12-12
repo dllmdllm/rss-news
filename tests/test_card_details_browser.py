@@ -154,7 +154,7 @@ def test_removed_evidence_rich_summary_and_last_updated_preserve_reader(browser,
 
 
 @pytest.mark.parametrize('width', [390, 1280])
-def test_missing_timestamp_partial_summary_search_and_player_without_evidence(browser, news_data, width):
+def test_missing_timestamp_partial_summary_and_search_without_evidence(browser, news_data, width):
     data, sentences, body = fixture_data(news_data)
     data['articles'][1]['summary_evidence'] = []
     with _static_server() as base:
@@ -170,10 +170,6 @@ def test_missing_timestamp_partial_summary_search_and_player_without_evidence(br
             assert page.locator('#search').evaluate('(node)=>node===document.activeElement')
             assert page.locator(REMOVED).count() == 0
             assert page.locator('#leadStory .summary-unverified').count() == 5
-            if width == 1280:
-                page.locator('#summaryPlayTab').click()
-                page.locator('[data-player-count]').wait_for()
-                assert page.locator('#summaryPlayer .summary-source-link').count() == 0
             page.goto(base+'/article.html?id=a1')
             page.wait_for_function('document.querySelector("#summaryBox").dataset.bodyCheck === "matched"')
             assert '最後更新：未提供' in page.locator('#eyebrow').inner_text()

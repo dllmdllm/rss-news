@@ -144,7 +144,6 @@
       notice.hidden = false;
       notice.textContent += `${notice.textContent ? ' ' : ''}來源有 ${omitted} 張圖片網址無效，已略過；文字及其他圖片保留。`;
     }
-    document.querySelector('#articleTtsMode option[value="full"]').textContent = partial ? "現有內容" : "全文";
   }
 
   function stripHtml(html) {

@@ -24,7 +24,7 @@ def _run(script):
     assert result.returncode == 0, result.stderr
 
 
-def test_local_state_persists_status_position_queue_and_filters():
+def test_local_state_persists_status_position_and_filters():
     _run('''
       const data=new Map();const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
       const first=create(storage);
@@ -35,8 +35,7 @@ def test_local_state_persists_status_position_queue_and_filters():
       assert.equal(first.state.filter([{id:'a'},{id:'b'}],'read')[0].id,'b');
       const second=create(storage).state;
       assert.equal(second.articleState('a').position,.42);
-      assert.equal(second.articleState('a').tts.index,4);
-      assert.equal(second.articleState('a').tts.mode,'summary');
+      assert.equal('tts' in second.articleState('a'),false);
       assert.equal(first.events.at(-1).detail.statusChanged,false);
       second.saveLater('a',false); assert.equal(second.articleState('a').saved,false);
       first.state.refresh(); assert.equal(first.state.articleState('a').saved,false);
@@ -85,8 +84,7 @@ def test_corrupt_and_unbounded_state_is_normalized_and_capped():
       assert.equal(state.articleState('none').position,0);
       state.set('__proto__',{read:true,position:99,tts:{mode:'evil',index:-10}});
       assert.equal(state.articleState('__proto__').position,1);
-      assert.equal(state.articleState('__proto__').tts.mode,'full');
-      assert.equal(state.articleState('__proto__').tts.index,0);
+      assert.equal('tts' in state.articleState('__proto__'),false);
       for(let i=0;i<505;i++)state.saveLater('item'+i);
       assert.equal(Object.keys(JSON.parse(raw)).length,500);
       assert.equal(state.articleState('item504').saved,true);
