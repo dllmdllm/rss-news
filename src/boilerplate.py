@@ -36,6 +36,13 @@ _RTHK_BEACON_HOST = "sdc.rthk.hk"
 # (WeekendHK 40 of 123, GoTrip 31 of 96): question lines ending in an empty
 # <i></i>, answers linking with utm_source=faq.
 _FAQ_LINK = "utm_source=faq"
+# cnBeta: when trafilatura misses the article it returns the page's sidebar
+# widgets instead: headings 最新资讯 → 编辑精选 → 热门评论 → 相关文章 →
+# Top 10, with empty loading placeholders and unrelated headlines (1 of 78
+# stored bodies on 2026-12-12; the original article had five paragraphs, the
+# body kept only its lead). Matched before and after the HK conversion.
+_CNBETA_WIDGET_FIRST = re.compile(r"^最新(?:資訊|资讯)$")
+_CNBETA_WIDGET_NEXT = re.compile(r"^(?:編輯精選|编辑精选)$")
 
 
 def _text(node) -> str:
@@ -103,6 +110,31 @@ def _hk01(root: Tag) -> bool:
     return False
 
 
+def _cnbeta_widget_start(root: Tag) -> Tag | None:
+    """The 最新资讯 heading, only when the next heading is 编辑精选."""
+    headings = root.find_all(["h1", "h2", "h3", "h4", "h5", "h6"])
+    for heading, following in zip(headings, headings[1:]):
+        if _CNBETA_WIDGET_FIRST.fullmatch(_text(heading)) and _CNBETA_WIDGET_NEXT.fullmatch(_text(following)):
+            return heading
+    return None
+
+
+def _cnbeta(root: Tag) -> bool:
+    start = _cnbeta_widget_start(root)
+    if start is None:
+        return False
+    _drop_from(start, root)
+    return True
+
+
+def has_cnbeta_widgets(content: str | None) -> bool:
+    """True when an extracted cnBeta body is the page sidebar (the article was missed)."""
+    if not content:
+        return False
+    soup = BeautifulSoup(content, "html.parser")
+    return _cnbeta_widget_start(soup.body or soup) is not None
+
+
 def _rthk(root: Tag) -> bool:
     changed = False
     for image in root.find_all("img"):
@@ -163,6 +195,7 @@ _RULES = (
     (lambda source: source.startswith("HK01"), _hk01),
     (lambda source: source.startswith("RTHK"), _rthk),
     (lambda source: source in {"WeekendHK", "GoTrip"}, _weekendhk),
+    (lambda source: source == "cnBeta", _cnbeta),
 )
 
 

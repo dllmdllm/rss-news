@@ -908,3 +908,37 @@ def test_http_503_is_an_explicit_retryable_error():
     import pytest
     with pytest.raises(scrape.SourceHTTPError, match='HTTP 503'):
         asyncio.run(scrape._fetch_html(Session(), 'https://example.com/a'))
+
+
+def test_cnbeta_sidebar_instead_of_the_article_falls_back_to_the_rss_lead(monkeypatch):
+    # The extractor returned the lead plus the page widgets; cnBeta's RSS only
+    # carries the lead, so the body is published as partial, not full text.
+    async def fake_fetch_html(session, url):
+        return "<html><body><main></main></body></html>"
+
+    extracted = ("<p>微软联合创始人比尔·盖茨批评特朗普。</p><h2>最新资讯</h2><h2>编辑精选</h2>"
+                 "<h3>热门评论</h3><h3>Top 10</h3><ul><li>无关标题</li></ul>")
+    monkeypatch.setattr(scrape, "_fetch_html", fake_fetch_html)
+    monkeypatch.setattr(scrape.trafilatura, "extract", lambda *args, **kwargs: extracted)
+    monkeypatch.setattr(scrape.trafilatura, "extract_metadata", lambda *args, **kwargs: None)
+
+    article = _article(source="cnBeta", url="https://www.cnbeta.com.tw/articles/tech/1590418.htm",
+                       rss_content="<p>微软联合创始人比尔·盖茨批评特朗普推动黄仁勋复职。</p>")
+    out = asyncio.run(scrape._scrape_one(None, article, asyncio.Semaphore(1)))
+
+    assert out["content_quality"]["fallback"] == "rss-page-widgets"
+    assert out["body_status"] == "partial"
+    assert "比爾·蓋茨" in out["content"]            # HK conversion still applies
+    assert "Top 10" not in out["content"] and "無關" not in out["content"]
+
+
+def test_cnbeta_normal_extraction_is_unchanged(monkeypatch):
+    async def fake_fetch_html(session, url):
+        return "<html><body><main></main></body></html>"
+
+    monkeypatch.setattr(scrape, "_fetch_html", fake_fetch_html)
+    monkeypatch.setattr(scrape.trafilatura, "extract",
+                        lambda *args, **kwargs: "<p>第一段。</p><p>第二段。</p><h2>最新资讯</h2><p>文章自己嘅段落。</p>")
+    monkeypatch.setattr(scrape.trafilatura, "extract_metadata", lambda *args, **kwargs: None)
+    out = asyncio.run(scrape._scrape_one(None, _article(source="cnBeta"), asyncio.Semaphore(1)))
+    assert out["content_quality"]["fallback"] == "none" and out["body_status"] == "available"

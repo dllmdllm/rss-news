@@ -148,3 +148,62 @@ def test_faq_removal_keeps_a_credit_right_after_the_last_answer():
             '<p>圖片來源：官方圖片</p>')
     result, changed = clean(body, 'GoTrip')
     assert changed and '圖片來源：官方圖片' in result and 'utm_source=faq' not in result
+
+
+CNBETA_WIDGETS = ('<h2>最新資訊</h2><h2>編輯精選</h2><p></p><p></p><h3>熱門評論</h3><h3>相關文章</h3>'
+                  '<p></p><h3>Top 10</h3><ul><li></li><li>完全無關嘅熱門標題一</li><li>無關標題二</li></ul><p></p>')
+
+
+def test_cnbeta_sidebar_widgets_captured_instead_of_the_article_are_removed():
+    # 8d08372eeacc (2026-12-12): lead paragraph, then the page's sidebar.
+    body = f'<html><body><p>比爾·蓋茨批評特朗普推動黃仁勳復職。</p>{CNBETA_WIDGETS}</body></html>'
+    result, changed = clean(body, 'cnBeta')
+    assert changed and text_of(result) == '比爾·蓋茨批評特朗普推動黃仁勳復職。'
+    assert clean(body, 'Unwire') == (body, False)
+
+
+def test_cnbeta_rule_needs_the_widget_sequence_not_one_heading():
+    # An article may have its own 最新資訊 section; only the sidebar pair counts.
+    body = '<p>導言。</p><h2>最新資訊</h2><p>文章自己嘅最新資訊段落。</p><h2>結語</h2><p>完。</p>'
+    assert clean(body, 'cnBeta') == (body, False)
+
+
+def test_cnbeta_widgets_are_recognised_before_the_hk_conversion():
+    from src.boilerplate import has_cnbeta_widgets
+    assert has_cnbeta_widgets('<p>导语。</p><h2>最新资讯</h2><h2>编辑精选</h2><h3>Top 10</h3>')
+    assert has_cnbeta_widgets(f'<p>導言。</p>{CNBETA_WIDGETS}')
+    assert not has_cnbeta_widgets('<p>导语。</p><h2>最新资讯</h2><p>正文。</p>')
+    assert not has_cnbeta_widgets(None)
+
+
+def _stored_cnbeta(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(build, 'CONTENT_DIR', tmp_path)
+    body = f'<p>比爾·蓋茨批評特朗普推動黃仁勳復職。</p>{CNBETA_WIDGETS}'
+    digest = hashlib.sha256(body.encode()).hexdigest()
+    article = {'id': 'cnb', 'source': 'cnBeta', 'url': 'https://www.cnbeta.com.tw/articles/tech/1590418.htm',
+               'title': '比爾·蓋茨批評特朗普', 'content': body, 'content_hash': digest, 'body_status': 'available',
+               'content_quality': {'fallback': 'none', 'origin': 'article-html', 'completeness': 'extracted'}}
+    (tmp_path / 'cnb.json').write_text(json.dumps({'version': 1, 'content': body, 'content_hash': digest,
+                                                   'quality': article['content_quality']}), encoding='utf-8')
+    return article
+
+
+def test_cleaned_cnbeta_sidebar_body_is_partial_and_queued_again(tmp_path, monkeypatch):
+    # Codex review on #63: the surviving lead must not stay labelled full text.
+    article = _stored_cnbeta(tmp_path, monkeypatch)
+    build._finalize_article_body(article)
+    assert text_of(article['content']) == '比爾·蓋茨批評特朗普推動黃仁勳復職。'
+    quality = article['content_quality']
+    assert quality['fallback'] == 'rss-page-widgets' and quality['completeness'] == 'unverified'
+    assert article['body_status'] == 'partial' and build._needs_body(article)
+    assert article['content_hash'] == hashlib.sha256(article['content'].encode()).hexdigest()
+    again = dict(article)
+    build._finalize_article_body(again)            # idempotent
+    assert again['content'] == article['content'] and again['content_quality']['fallback'] == 'rss-page-widgets'
+
+
+def test_stored_cnbeta_sidebar_body_is_never_restored_as_verified_full_text(tmp_path, monkeypatch):
+    article = _stored_cnbeta(tmp_path, monkeypatch)
+    previous = dict(article)
+    assert build._verified_prior_body(dict(article, content=None), previous) is None
