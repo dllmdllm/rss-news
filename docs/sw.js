@@ -4,7 +4,7 @@
 //   - images, js, css : stale-while-revalidate
 
 const CACHE_PREFIX = "rss-news-";
-const CACHE   = "rss-news-v301";
+const CACHE   = "rss-news-v302";
 const SHELL   = [
   "./",
   "./index.html",
@@ -21,6 +21,7 @@ const SHELL   = [
   "./js/article.js",
   "./js/article-reading.js",
   "./js/reader-state.js",
+  "./js/for-you.js",
   "./js/event-reading.js",
   "./js/article-evidence.js",
 ];

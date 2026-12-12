@@ -13,6 +13,7 @@
   const RECENT_SEARCH_KEY = "search.recent";
   const RECENT_SEARCH_MAX = 5;
   const BRIEF_COLLAPSE_KEY = "brief.collapsed";
+  const FOR_YOU_COLLAPSE_KEY = "forYou.collapsed";
   const DISPLAY_WINDOW_MS = 24 * 60 * 60 * 1000;
   let updateController = null;
   let returnSearchFocus = false;
@@ -53,6 +54,9 @@
     topic: "",
     readingStatus: "all",
     panels: {},
+    similar: null,          // similar.json；有閱讀紀錄先載（為你推介）
+    allArticles: [],        // 未經 24 小時篩選嘅全份（30 小時）
+    similarRequested: false,
     entity: "",      // 今日焦點撳落去篩，格式 "type:name"
     entityIndex: null,  // Map("type:name" -> entity object，攞 article_ids 用
     // 撳 topic chip 之前嘅 category/source snapshot，等「✕ 清除話題」
@@ -828,6 +832,7 @@
     renderMobileSourceChips();
     renderVersionInfo();
     renderSearchStage();
+    renderForYou();
     // Defer until layout settles, otherwise offsetHeight reads stale numbers.
     requestAnimationFrame(fillCategoriesToMatchBrief);
   }
@@ -1142,6 +1147,13 @@
       $("search").value = "";
       renderAll();
     });
+    $("forYou")?.addEventListener("click", (event) => {
+      if (!event.target.closest("#forYouToggle")) return;
+      const host = $("forYou");
+      const collapsed = host.classList.toggle("collapsed");
+      storageSet(FOR_YOU_COLLAPSE_KEY, collapsed ? "1" : "0");
+      $("forYouToggle")?.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    });
     $("entityList")?.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-entity]");
       if (!button) return;
@@ -1322,6 +1334,60 @@
     });
   }
 
+  // ── 為你推介（for-you.js）──
+  // 按呢部機嘅閱讀紀錄喺裝置度計，唔上傳。similar.json 有 ~190 KB，所以要
+  // 真係有讀過嘢（碌過正文／標已讀／稍後讀）先去攞。
+  let lastForYou = "";
+  function renderForYou() {
+    const host = $("forYou");
+    const api = window.RssForYou;
+    const reader = window.RssReaderState;
+    if (!host || !api || !reader) return;
+    const stateOf = (id) => reader.articleState(id);
+    const now = Date.now();
+    const pool = state.allArticles && state.allArticles.length ? state.allArticles : state.articles;
+    let items = [];
+    if (state.similar) {
+      items = api.recommend({ articles: pool, stateOf, similar: state.similar, now }).items;
+    } else if (!state.similarRequested && pool.some((article) => api.seedWeight(stateOf(article.id), now) > 0)) {
+      loadSimilar();
+    }
+    const list = api.render(items);
+    if (!list) {
+      host.hidden = true;
+      host.innerHTML = "";
+      lastForYou = "";
+      return;
+    }
+    if (list === lastForYou && !host.hidden) return;
+    lastForYou = list;
+    const collapsed = storageGet(FOR_YOU_COLLAPSE_KEY) === "1";
+    host.hidden = false;
+    host.classList.toggle("collapsed", collapsed);
+    host.innerHTML = `
+      <div class="for-you-head">
+        <button class="for-you-toggle" id="forYouToggle" type="button"
+                aria-expanded="${collapsed ? "false" : "true"}" aria-controls="forYouList">
+          <span class="for-you-caret" aria-hidden="true">▼</span>
+          <strong>✨ 為你推介</strong>
+        </button>
+        <span class="for-you-note">按你喺呢部機讀過嘅新聞</span>
+      </div>
+      <ol class="for-you-list" id="forYouList">${list}</ol>`;
+  }
+
+  async function loadSimilar() {
+    state.similarRequested = true;
+    try {
+      const res = await fetch("data/similar.json", { cache: "no-cache" });
+      if (!res || !res.ok) return;
+      const data = await res.json();
+      if (!data || typeof data !== "object" || Array.isArray(data)) return;
+      state.similar = data;
+      renderForYou();
+    } catch (_) {}
+  }
+
   async function loadMorningBrief() {
     try {
       const res = await fetch("data/daily_brief.json", { cache: "no-cache" });
@@ -1487,6 +1553,8 @@
     const articles = data.articles || [];
     if (!Array.isArray(data.articles)) throw new Error('文章資料格式不符');
     state.articles = eligibleArticles(articles);
+    // 為你推介要睇埋 24 至 30 小時前讀過嘅文（首頁只顯示 24 小時）。
+    state.allArticles = Array.isArray(articles) ? articles : [];
     window.RssReaderState?.registerAliases(articles);
     state.topics = data.trending_topics || [];
     state.sources = data.sources || {};
@@ -1547,6 +1615,10 @@
         const overflowAnchor = document.documentElement.style.overflowAnchor;
         document.documentElement.style.overflowAnchor = 'none';
         state.articles = eligibleArticles(snapshot.articles);
+        state.allArticles = Array.isArray(snapshot.articles) ? snapshot.articles : [];
+        // 新快照嘅相似表都要重新攞，唔好用舊 id。
+        state.similar = null;
+        state.similarRequested = false;
         window.RssReaderState?.registerAliases(snapshot.articles);
         state.sources = snapshot.sources;
         state.topics = snapshot.trending_topics || [];

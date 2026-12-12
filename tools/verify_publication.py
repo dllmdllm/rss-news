@@ -41,7 +41,7 @@ GIT_BUDGET_SECONDS = 40  # Same total ceiling as the prior two20s reads.
 CORE_PATHS = (
     "index.html", "article.html", "sw.js", "css/categories.css",
     "js/common.js", "js/index.js", "js/article.js", "js/article-reading.js",
-    "js/article-evidence.js", "js/reader-state.js", "js/event-reading.js",
+    "js/article-evidence.js", "js/reader-state.js", "js/for-you.js", "js/event-reading.js",
     "js/story-groups.js", "js/reader-updates.js", "js/source-evidence.js", "css/reader-loop.css",
     "data/articles.json", INDEX, "data/build_status.json",
 )
