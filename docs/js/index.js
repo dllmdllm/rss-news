@@ -1226,8 +1226,8 @@
   }
 
   // 列表頁用 slim payload（articles_index.json，冇 key_sentences / entities /
-  // url 等重 field，體積係 articles.json 一半以下）。舊 schema（得 5 個 field，
-  // graph.html 專用年代）或者 fetch 失敗就 fallback 返 articles.json。
+  // url 等重 field，體積係 articles.json 一半以下）。舊 schema 或者 fetch
+  // 失敗就 fallback 返 articles.json。
   // cache: "no-cache" 行 ETag revalidation——內容冇變時 304，唔使成個 payload
   // 重新下載（舊做法 ?Date.now() + no-store 係每次全量）。
   function payloadIsComplete(payload) {

@@ -25,10 +25,14 @@ OUTPUT_PATH          = Path(__file__).parent.parent / "docs" / "data" / "entitie
 ENTITY_MIN_ARTICLES  = 3
 ENTITY_WINDOW_HOURS  = 168    # 7 days
 ENTITY_TYPES         = ("people", "companies", "places")
-ENTITY_MAX_PER_TYPE  = 20
+# 首頁「今日焦點」每類只顯示頭 2 個（docs/js/index.js renderEntities），
+# 「全部實體」頁 2026-12-12 已刪。之前每類寫 20 個、每次 build 重寫 ~40 個
+# AI 摘要（每日 ~3,000 個 request），首頁只見到 6 個。
+ENTITY_MAX_PER_TYPE  = 2
+ENTITY_INPUT_ARTICLES = 8   # 每個摘要睇最新嘅 8 篇
 ENTITY_CONCURRENCY   = 3
 ENTITY_MAX_ATTEMPTS  = 3
-ENTITY_VERSION       = "e2"
+ENTITY_VERSION       = "e3"
 
 # 別名合併表（2026-07-25）。同一個真實實體俾 AI 抽成幾個名，各自嘅 count
 # 被稀釋——「天文台」21 篇 +「香港天文台」13 篇，合埋 34 先係真相，拆開就
@@ -73,9 +77,7 @@ ENTITY_ALIASES: dict[tuple[str, str], str] = {
 
 
 def canonical_entity(etype: str, name: str) -> str:
-    """簡繁 normalize + 別名合併。`build.py` 個 graph builder 都要 call 呢個
-    ——之前佢淨係用 raw name（連 zhconv 都冇），所以「李慧琼」同「李慧瓊」
-    喺 graph.json 係兩個節點，同 entities.json 對唔上（2026-07-25 發現）。"""
+    """簡繁 normalize + 別名合併：「李慧琼」同「李慧瓊」係同一個人。"""
     name = to_hk(str(name or "").strip())
     return ENTITY_ALIASES.get((etype, name), name)
 
@@ -86,12 +88,23 @@ ENTITY_SUMMARY_PROMPT = (
 )
 
 
+def _input_article_ids(entity: dict, articles_map: dict) -> list[str]:
+    """The newest articles the summary is written from (the model input)."""
+    def when(aid: str) -> datetime:
+        try:
+            dt = datetime.fromisoformat(str(articles_map[aid].get("date") or ""))
+        except ValueError:
+            return datetime.min.replace(tzinfo=timezone.utc)
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    known = [aid for aid in entity["article_ids"] if aid in articles_map]
+    known.sort(key=lambda aid: (when(aid), aid), reverse=True)
+    return known[:ENTITY_INPUT_ARTICLES]
+
+
 def _entity_user_message(entity: dict, articles_map: dict) -> str:
     snippets = []
-    for aid in entity["article_ids"][:8]:
-        article = articles_map.get(aid)
-        if not article:
-            continue
+    for aid in _input_article_ids(entity, articles_map):
+        article = articles_map[aid]
         title = (article.get("title") or "").strip()
         summary = (article.get("summary") or "").replace("\n", " ").strip()[:80]
         snippets.append(f"・{title}：{summary}")
@@ -102,16 +115,19 @@ def _entity_user_message(entity: dict, articles_map: dict) -> str:
 
 
 def _entity_sig(entity: dict, articles_map: dict) -> str:
-    # Hash the exact model input plus membership/source provenance. Legacy
-    # membership-only signatures never qualify after a correction or upgrade.
+    # Hash the exact model input plus the provenance of the articles in it.
+    # Members outside the input (older mentions, ones leaving the 7-day
+    # window) no longer force a rewrite; a new mention still does, because it
+    # enters the newest-N input. Legacy signatures never qualify after a
+    # correction or upgrade.
     payload = {
         "version": ENTITY_VERSION, "prompt": ENTITY_SUMMARY_PROMPT,
         "model": LLM_MODEL, "type": entity["type"],
         "name": entity["name"], "user_text": _entity_user_message(entity, articles_map),
-        "members": [{"id": aid, "source": (articles_map.get(aid) or {}).get("source"),
-                     "date": (articles_map.get(aid) or {}).get("date"),
-                     "url": (articles_map.get(aid) or {}).get("url")}
-                    for aid in entity["article_ids"]],
+        "inputs": [{"id": aid, "source": articles_map[aid].get("source"),
+                    "date": articles_map[aid].get("date"),
+                    "url": articles_map[aid].get("url")}
+                   for aid in _input_article_ids(entity, articles_map)],
     }
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True,
                                      separators=(",", ":")).encode("utf-8")).hexdigest()

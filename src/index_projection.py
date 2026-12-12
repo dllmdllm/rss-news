@@ -1,5 +1,5 @@
 """Shared writer/validator contract for the homepage metadata projection."""
-# Only fields the homepage, graph, entities and reader-update scripts read.
+# Only fields the homepage and reader-update scripts read.
 # Identity/provenance fields that no page reads (canonical_url, url_aliases,
 # publisher ids, fetched_at, source_modified_at, translation_reason,
 # title_translation_status, summary_evidence_status) stay in articles.json:

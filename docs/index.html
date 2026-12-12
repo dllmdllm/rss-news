@@ -445,8 +445,8 @@
     }
     body.theme-light .morning-brief p { color: #454f5a; }
     body.theme-light .morning-brief ul { color: #33404c; }
-    /* 呢個 palette 係主 source of truth——docs/css/categories.css（graph.html
-       用）跟返呢度嘅顏色（2026-07-21 統一，之前兩邊完全獨立、同一分類撞色）。
+    /* 呢個 palette 係主 source of truth——docs/css/categories.css
+       跟返呢度嘅顏色（2026-07-21 統一，之前兩邊完全獨立、同一分類撞色）。
        改呢度記得同步埋 categories.css 嘅 --cat-rgb（hex 轉 RGB triplet）。 */
     .cat-news { --cat-color: #4da3ff; }
     .cat-world { --cat-color: #a78bfa; }
@@ -831,10 +831,7 @@
     #ptrIndicator.ready { color: var(--accent); border-color: var(--accent); }
 
     /* AI 工作台分析元素（方案 C rail） */
-    /* 今日輿情：一條可撳嘅情緒分佈條。呢個係少數「一眼睇到 AI 幫你讀完晒
-       全部文」嘅呈現方式——排行榜同摘要睇落都只係另一個次序嘅新聞清單。 */
-    /* 今日焦點（entities.json）：實體 + AI 近況摘要，撳落去篩返嗰批文。
-       之前呢批數據淨係喺 entities.html 出現，入口收埋喺 rail 最底一行細字。 */
+    /* 今日焦點（entities.json）：實體 + AI 近況摘要，撳落去篩返嗰批文。 */
     .entity-item {
       display: block;
       width: 100%;
@@ -924,10 +921,9 @@
       font-size: .8rem;
       white-space: nowrap;
     }
-    /* 呢三頁（graph / entities / upcoming）本身有齊內容，問題一直係入口
-       收埋喺 rail 最底一行細字，冇人撳。加大打擊面積 + emoji，睇落似
-       「仲有嘢睇」而唔似 footer 連結。graph 特登唔搬入 rail：佢 48 KB，
-       而且 force-directed 圖喺 320px 闊嘅欄度基本上撳唔到。 */
+    /* upcoming.html 有齊內容，問題一直係入口收埋喺 rail 最底一行細字，
+       冇人撳。加大打擊面積 + emoji，睇落似「仲有嘢睇」而唔似 footer 連結。
+       知識圖譜同全部實體兩頁 2026-12-12 已經刪走。 */
     .ai-links {
       display: flex;
       gap: 6px;
@@ -1479,8 +1475,6 @@
         <div id="upcomingList"></div>
       </section>
       <div class="ai-links">
-        <a href="graph.html">🕸️ 知識圖譜</a>
-        <a href="entities.html">🏷️ 全部實體</a>
         <a href="upcoming.html">📅 全部預測</a>
       </div>
     </aside>

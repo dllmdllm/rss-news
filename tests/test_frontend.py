@@ -171,32 +171,6 @@ def test_index_and_categories_css_use_matching_category_colors():
         )
 
 
-def test_graph_container_does_not_use_transform_animation():
-    source = (ROOT / "docs" / "graph.html").read_text(encoding="utf-8")
-    cy_rule = re.search(r"#cy\s*\{(?P<body>.*?)\n\s*\}", source, re.S)
-    assert cy_rule, "#cy rule missing"
-    body = cy_rule.group("body")
-    assert "transform" not in body
-    assert "animation" not in body
-
-
-def test_graph_uses_saved_font_size_for_sidebar_and_nodes():
-    source = (ROOT / "docs" / "graph.html").read_text(encoding="utf-8")
-    assert 'localStorage.getItem("fontSize")' in source
-    assert 'document.body.classList.add("fs-" + fs)' in source
-    assert "body.fs-2 .sidebar-articles a" in source
-    assert "graphScale = [1, 1.18, 1.38][fsLevel]" in source
-
-
-def test_graph_has_time_and_node_limit_controls():
-    source = (ROOT / "docs" / "graph.html").read_text(encoding="utf-8")
-    assert 'class="filter-btn range-btn"' in source
-    assert 'id="node-limit"' in source
-    assert 'class="filter-btn type-btn active"' in source
-    assert "nodeRecentCount" in source
-    assert "edgeRecentCount" in source
-
-
 def test_index_bootstrap_renders_articles_without_runtime_error():
     node = _require_node()
     js = textwrap.dedent(
@@ -402,9 +376,7 @@ def test_frontend_avoids_inline_click_handlers():
     paths = [
         ROOT / "docs" / "index.html",
         ROOT / "docs" / "article.html",
-        ROOT / "docs" / "graph.html",
         ROOT / "docs" / "upcoming.html",
-        ROOT / "docs" / "entities.html",
     ]
     for path in paths:
         assert "onclick=" not in path.read_text(encoding="utf-8")
@@ -527,8 +499,8 @@ def test_storage_get_survives_localstorage_securityerror():
 
 def test_common_js_storage_get_survives_localstorage_securityerror():
     # 2026-07-21 audit finding: setupThemeMode/setupTextOnlyMode/
-    # setupFontSize 之前直接 call localStorage.getItem，喺 entities.html/
-    # upcoming.html/graph.html page-init 時執行——封鎖 cookies 環境會令
+    # setupFontSize 之前直接 call localStorage.getItem，喺 upcoming.html
+    # page-init 時執行——封鎖 cookies 環境會令
     # 呢幾個 page 初始化失敗，同 index.js 果個已經修好嘅 bug 係同一類。
     node = _require_node()
     source = (ROOT / "docs/js/common.js").read_text(encoding="utf-8")
@@ -1300,16 +1272,15 @@ def _js_object_keys(text, anchor):
 
 
 def test_every_feed_category_is_wired_into_the_whole_frontend():
-    """加一個新分類要改九個唔同位（feeds.py 之外仲有 8 個前端 list／map／CSS）。
+    """加一個新分類要改八個唔同位（feeds.py 之外仲有 7 個前端 list／map／CSS）。
     2026-07-30 加「外媒」嗰陣逐個揾出嚟——漏咗任何一個都唔會報錯，只會靜靜哋
-    冇咗個掣、冇咗顏色、或者喺 graph 度俾 whitelist 濾走。"""
+    冇咗個掣或者冇咗顏色。知識圖譜（graph.html CAT_WL）2026-12-12 已刪。"""
     import importlib
     feeds = importlib.import_module("src.feeds")
     cats = {f["category"] for f in feeds.RSS_FEEDS}
 
     index_js = (ROOT / "docs/js/index.js").read_text(encoding="utf-8")
     common_js = (ROOT / "docs/js/common.js").read_text(encoding="utf-8")
-    graph = (ROOT / "docs/graph.html").read_text(encoding="utf-8")
     index_html = (ROOT / "docs/index.html").read_text(encoding="utf-8")
     css = (ROOT / "docs/css/categories.css").read_text(encoding="utf-8")
 
@@ -1320,7 +1291,6 @@ def test_every_feed_category_is_wired_into_the_whole_frontend():
         "index.js categoryEmoji":      _js_object_keys(index_js, "const categoryEmoji ="),
         "index.js categoryClass":      _js_object_keys(index_js, "function categoryClass"),
         "common.js CATEGORIES":        _js_list(common_js, "const CATEGORIES ="),
-        "graph.html CAT_WL":           _js_list(graph, "const CAT_WL ="),
     }
     for where, got in checks.items():
         missing = cats - got
@@ -1527,7 +1497,7 @@ def test_homepage_projection_only_carries_fields_a_page_reads():
     readers = "".join((ROOT / path).read_text(encoding="utf-8") for path in (
         "docs/js/index.js", "docs/js/common.js", "docs/js/reader-updates.js", "docs/js/reader-state.js",
         "docs/js/event-reading.js", "docs/js/source-evidence.js",
-        "docs/js/story-groups.js", "docs/graph.html", "docs/entities.html", "docs/index.html"))
+        "docs/js/story-groups.js", "docs/index.html"))
     # duplicate_count is kept deliberately as duplicate-group provenance
     # (test_build.test_save_index_preserves_duplicate_provenance).
     unread = [field for field in INDEX_FIELDS if field not in readers and field != "duplicate_count"]

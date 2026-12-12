@@ -210,26 +210,6 @@ def test_ai_insights_empty_and_failure_are_distinct(browser, news_data, failed):
         page.close()
 
 
-def test_graph_entities_are_keyboard_accessible(browser, news_data):
-    with _static_server() as base_url:
-        page = browser.new_page(service_workers='block')
-        _route_data(page, news_data)
-        page.route('**/data/graph.json?*', lambda route: route.fulfill(json={
-            'nodes':[{'id':'person-1','label':'測試人物','type':'people','count':1,'articles':['a0']}],
-            'edges':[], 'window_days':7}))
-        page.goto(base_url + '/graph.html')
-        page.locator('summary').filter(has_text='用鍵盤瀏覽圖譜實體').click()
-        node = page.locator('#node-accessible-list button').first
-        node.wait_for()
-        node.focus()
-        page.keyboard.press('Enter')
-        assert page.locator('#sidebar-name').inner_text() == '測試人物'
-        assert page.locator('#sidebar-close').evaluate('(el) => el === document.activeElement')
-        page.keyboard.press('Escape')
-        assert not page.locator('#sidebar').is_visible()
-        page.close()
-
-
 @pytest.mark.parametrize('width', [390, 1280])
 def test_article_renders_with_storage_blocked_and_accessible_controls(browser, news_data, width):
     with _static_server() as base_url:
