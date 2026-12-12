@@ -1249,6 +1249,62 @@
       .main { padding-inline: 16px; }
     }
 
+    /* 摺疊機內屏打橫（iPhone Duo 951px）、iPad 打直等闊度：三欄令中間得
+       ~460px，topbar 個 300px「優先／最新／綜合」壓住搜尋同細中大，左欄
+       「全部」直排斷字（2026-12-12 owner 話完全不可接受）。改做兩欄：
+       分類變正文頂一行可以打橫碌嘅 chip，AI 工作台留喺右欄。 */
+    @media (min-width: 901px) and (max-width: 1180px) {
+      .app {
+        grid-template-columns: minmax(0, 1fr) 300px;
+        grid-template-areas: "side ai" "main ai";
+        grid-template-rows: auto 1fr;
+      }
+      .side {
+        grid-area: side;
+        position: static;
+        height: auto;
+        display: block;
+        padding: 12px 16px 0;
+        border-right: 0;
+        background: transparent;
+      }
+      .side .brand,
+      .side .side-footer { display: none; }
+      .nav {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 0 0 4px;
+        scrollbar-width: none;
+      }
+      .nav .tree-group {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .nav button { width: auto; white-space: nowrap; }
+      .nav .tree-head {
+        display: inline-flex;
+        gap: 6px;
+        padding: 7px 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+      }
+      .nav .tree-arrow { display: none; }
+      .source-children {
+        display: flex;
+        gap: 4px;
+        margin: 0;
+        padding: 0 0 0 6px;
+      }
+      .nav .source-btn { display: inline-flex; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; }
+      .main { grid-area: main; padding: 12px 16px 40px; }
+      .ai { grid-area: ai; }
+      .topbar { grid-template-columns: minmax(0, 1fr) auto; }
+      .mode button { padding: 7px 8px; }
+    }
     @media (max-width: 900px) {
       body { padding-bottom: calc(54px + env(safe-area-inset-bottom)); }
       .app { display: block; }
