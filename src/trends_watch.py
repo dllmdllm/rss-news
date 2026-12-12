@@ -7,8 +7,7 @@ unofficial scraping——同要 scrape 網頁 HTML 嘅 pytrends 唔同）：
     https://trends.google.com/trending/rss?geo=HK
 
 用戶要求（2026-07-21）：Google 熱門字自動加入監控清單，match 到就當普通
-keyword alert 送（唔開獨立 channel、唔額外標記）——keyword_alert.py /
-fast_watch.py 淨係將 load_trending_keywords() 嘅結果加入原本 WATCH_KEYWORDS
+keyword alert 送（唔開獨立 channel、唔額外標記）——fast_watch.py 淨係將 load_trending_keywords() 嘅結果加入原本 WATCH_KEYWORDS
 一齊比對，_matched_keyword 就係嗰個熱門詞本身，用戶睇 alert 已經睇到邊個字
 中，唔使額外註明「呢個係 Google trending」。
 

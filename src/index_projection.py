@@ -1,5 +1,5 @@
 """Shared writer/validator contract for the homepage metadata projection."""
-# Only fields the homepage and reader-update scripts read.
+# Only fields the homepage, reader-update scripts and tools/daily_report.py read.
 # Identity/provenance fields that no page reads (canonical_url, url_aliases,
 # publisher ids, fetched_at, source_modified_at, translation_reason,
 # title_translation_status, summary_evidence_status) stay in articles.json:
@@ -11,7 +11,7 @@ INDEX_FIELDS = (
     'content_updated_at', 'content_hash', 'evidence_status', 'content_quality',
     'scrape_error', 'content_retention', 'summary_evidence',
     'id_aliases', 'memberships',
-    'translation_status',
+    'translation_status', 'analysis_status',
     'body_status',
     'summary_points', 'summary_format', 'summary_status',
 )

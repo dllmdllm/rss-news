@@ -151,8 +151,6 @@ def validate_site(docs: Path, require_current=False):
             raise ValueError(f"{aid}: invalid score/tags/sentiment analysis contract")
         if not all(isinstance(tag, str) for tag in article["tags"]):
             raise ValueError(f"{aid}: tags must contain strings")
-        if index.get("schema_version") == 2 and indexed[aid].get("sentiment") != article["sentiment"]:
-            raise ValueError(f"{aid}: index sentiment contract mismatch")
     content_dir = data / "content"
     sidecars = {path.stem: path for path in content_dir.glob("*.json")}
     if set(sidecars) != set(articles):

@@ -95,7 +95,7 @@ def test_missing_and_stale_sidecars_fail(snapshot):
     (lambda data:data['articles'].clear(), 'IDs differ'),
     (lambda data:data['articles'].append(copy.deepcopy(data['articles'][0])), 'duplicate'),
     (lambda data:data['articles'][0].update(id='../escape'), 'unsafe'),
-    (lambda data:data['articles'][0].pop('sentiment'), 'sentiment'),
+    (lambda data:data['articles'][0].pop('summary'), 'summary'),
 ])
 def test_index_contract(snapshot, edit, match):
     mutate(snapshot, 'articles_index.json', edit)

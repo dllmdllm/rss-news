@@ -11,12 +11,9 @@ project_push_safety notes). "Seen" article ids persist across the
 ephemeral 5-min runs via the GitHub Actions cache (same mechanism
 guardian.yml already uses), not a repo commit.
 
-Trade-off: this has no shared state with keyword_alert.py's own dedup
-(docs/data/keyword_alerts.json, written by build.py), so a fast-lane hit
-can occasionally be followed by a second, slower alert from the main
-~20-min pipeline for the same article. Kept the message prefixes visually
-distinct (⚡ vs 🔔) so an occasional duplicate is obviously not a bug;
-not worth building cross-system dedup for a personal keyword watch.
+This is the only keyword alert channel: the slower build.py channel was
+disabled on 2026-07-22 and removed on 2026-12-12. src/keyword_alert.py now
+only parses and syncs the shared keyword list.
 """
 import asyncio
 import json
@@ -47,8 +44,8 @@ FRESHNESS_HOURS = 2   # cold-start window; "seen" set prevents re-alerting after
 MAX_ALERTS_PER_RUN = 5
 # 每篇文記兩個 key（見 _seen_keys），所以呢個上限約等於 3000 篇文。
 SEEN_CAP = 6000
-# 呢度冇 AI/clustering 分辨「同一單新聞」定「唔同新聞」（keyword_alert.py
-# 嗰邊有 build.py 計好嘅 cluster_id 可以用，呢度冇）。廣泛嘅 keyword（例如
+# 呢度冇 AI/clustering 分辨「同一單新聞」定「唔同新聞」（build.py 嘅
+# cluster_id 要等成個 build 先有）。廣泛嘅 keyword（例如
 # 「交通意外」）一單意外俾好多 source 報，之前每篇都獨立 alert，連環彈
 # 幾次。用「同一個 keyword 幾耐內唔再送」做土法 dedup（2026-07-21，用戶
 # 反映；30 分鐘係用戶揀嘅預設）。
@@ -148,10 +145,9 @@ def _match_keyword(article: dict) -> str | None:
     for kw in dict.fromkeys(WATCH_KEYWORDS + TRENDING_KEYWORDS):
         if not kw or kw.lower() not in hay:
             continue
-        # 有啲 keyword（例如「死亡」「交通意外」）喺 keyword_alert.py 個
-        # vault 度用 `context:` directive 要求埋 HK 脈絡字眼一齊出現先算
-        # match（2026-07-21，減低海外新聞/歷史人物嗰類 false positive）——
-        # 快速通道跟返同一套規則。
+        # 有啲 keyword（例如「死亡」「交通意外」）喺 vault 清單度用
+        # `context:` directive 要求埋 HK 脈絡字眼一齊出現先算 match
+        # （2026-07-21，減低海外新聞/歷史人物嗰類 false positive）。
         required = KEYWORD_CONTEXT.get(kw)
         if required and not any(c.lower() in hay for c in required):
             continue

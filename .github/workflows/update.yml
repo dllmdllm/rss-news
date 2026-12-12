@@ -103,8 +103,6 @@ jobs:
         env:
           OPENAI_API_KEY: ''
           NTFY_TOKEN: ''
-          WORKER_URL: ''
-          NOTIFY_SECRET: ''
 
       - name: Verify prior publication before paid collection
         # Existing cycles resume public reads before enrichment; no AI retry.
@@ -124,8 +122,6 @@ jobs:
         env:
           OPENAI_API_KEY: ''
           NTFY_TOKEN: ''
-          WORKER_URL: ''
-          NOTIFY_SECRET: ''
 
       - name: Fetch RSS, scrape & analyse
         # Retry once on a *fast* failure. On the old Windows host this gate
@@ -209,8 +205,6 @@ jobs:
             # translated_content.json 同上——唔 stage 就每 build 重新翻譯 19 篇
             # 英文文章（每 20 分鐘白燒一輪 API tokens）。
             git add docs/data/translated_content.json 2>/dev/null || true
-            # keyword_alerts.json 同上——唔 stage 會每 build 重推同一批關鍵字命中。
-            git add docs/data/keyword_alerts.json 2>/dev/null || true
             # config/watch_keywords.txt 由 sync_watch_keywords_from_vault() 寫，
             # 要 stage 先可以俾 fast-watch.yml（喺 ubuntu 跑，見唔到 vault）
             # 下次 checkout 攞到最新關鍵字。
@@ -325,8 +319,6 @@ jobs:
         env:
           OPENAI_API_KEY: ''
           NTFY_TOKEN: ''
-          WORKER_URL: ''
-          NOTIFY_SECRET: ''
 
       - name: Retain publication verification
         if: always()

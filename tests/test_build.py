@@ -586,7 +586,6 @@ def test_main_dry_run_writes_expected_artifacts(tmp_path, monkeypatch):
     monkeypatch.setattr(panel_digest, "CACHE_PATH", data_dir / "panel_digests.json")
     monkeypatch.setattr(entity_digest, "OUTPUT_PATH", data_dir / "entities.json")
     monkeypatch.setattr(breaking_alert, "STATE_PATH", data_dir / "breaking_alerts.json")
-    monkeypatch.setattr(keyword_alert, "STATE_PATH", data_dir / "keyword_alerts.json")
     # sync_watch_keywords_from_vault() reads/writes real machine-specific
     # paths (the Obsidian vault + config/watch_keywords.txt) — same class of
     # bug as the paths above, redirect both so a dry run can't touch them.
@@ -595,14 +594,9 @@ def test_main_dry_run_writes_expected_artifacts(tmp_path, monkeypatch):
     # translate_content.CACHE_PATH is the same class of bug as the paths
     # above and was previously missed (2026-07-21 audit finding).
     monkeypatch.setattr(translate_content, "CACHE_PATH", data_dir / "translated_content.json")
-    # A real .env with a real NTFY_TOKEN exists on this machine —
-    # `from src.breaking_alert import NTFY_TOKEN` in keyword_alert.py
-    # is a separate binding (not a live reference), so both modules must be
-    # patched independently or a fixture with a real keyword/cluster match
-    # would POST a real message to the production ntfy topic
-    # (2026-07-21 audit finding).
+    # A real .env with a real NTFY_TOKEN exists on this machine; blank it so a
+    # dry run can never POST to the production ntfy topic.
     monkeypatch.setattr(breaking_alert, "NTFY_TOKEN", "")
-    monkeypatch.setattr(keyword_alert, "NTFY_TOKEN", "")
     # source_health has the same module-level absolute STATE_PATH + its own
     # NTFY_TOKEN binding as the modules above — sandbox both or a dry
     # run rewrites the real docs/data/source_health.json and can POST a
@@ -650,8 +644,7 @@ def test_main_dry_run_writes_expected_artifacts(tmp_path, monkeypatch):
     for stage in ("fetch", "retranslate", "scrape", "analyse", "translate"):
         assert stage in steps, f"{stage} missing from build_status.json"
         assert steps[stage]["ok"] is True
-    # 2026-07-22：慢速通道停用（SLOW_KEYWORD_ALERTS_ENABLED = False），
-    # send_keyword_alerts() 唔應該再被 call，呢個 stage 唔應該出現。
+    # 慢速關鍵字通道 2026-12-12 已刪，build 唔應該再有呢個 stage。
     assert "keyword_alert" not in steps
 
 
@@ -679,7 +672,7 @@ def _isolate_core(monkeypatch, tmp_path):
         pass
     for name in ['sync_trending_keywords', 'retranslate_english_titles', 'translate_english_content',
                  'generate_panel_digests', 'compute_embeddings', 'send_breaking_alerts',
-                 'send_keyword_alerts', 'check_source_health', 'check_ai_health', 'generate_entity_digests',
+                 'check_source_health', 'check_ai_health', 'generate_entity_digests',
                  'run_media_qa', 'notify_media_qa']:
         monkeypatch.setattr(build, name, noop)
     async def fetch():

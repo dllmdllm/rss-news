@@ -1497,7 +1497,7 @@ def test_homepage_projection_only_carries_fields_a_page_reads():
     readers = "".join((ROOT / path).read_text(encoding="utf-8") for path in (
         "docs/js/index.js", "docs/js/common.js", "docs/js/reader-updates.js", "docs/js/reader-state.js",
         "docs/js/event-reading.js", "docs/js/source-evidence.js",
-        "docs/js/story-groups.js", "docs/index.html"))
+        "docs/js/story-groups.js", "docs/index.html", "tools/daily_report.py"))
     # duplicate_count is kept deliberately as duplicate-group provenance
     # (test_build.test_save_index_preserves_duplicate_provenance).
     unread = [field for field in INDEX_FIELDS if field not in readers and field != "duplicate_count"]
