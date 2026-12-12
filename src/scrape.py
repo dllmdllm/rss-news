@@ -14,6 +14,7 @@ from src.media_fields import image_url, repair_thumbnail
 from src.public_http import UnsafeDestination, public_connector, public_get, read_public_body
 from src.enrichment_budget import legacy_source_limit
 from src.article_evidence import bind_current_body_hash
+from src.boilerplate import has_cnbeta_widgets
 from src.source_content import classify_content, text_status
 from bs4 import BeautifulSoup, Comment, NavigableString
 
@@ -1496,6 +1497,16 @@ async def _scrape_one(
                 # card (which reads thumbnail directly) showed an image.
                 if og_image and not article.get("thumbnail"):
                     article["thumbnail"] = image_url(og_image, article['url'])
+
+                # cnBeta: trafilatura sometimes returns the sidebar widgets
+                # (最新资讯／编辑精选／Top 10…) with only the article's lead.
+                # Publishing that as full text hides the missing paragraphs;
+                # the RSS lead is labelled partial and retried next build.
+                if content and article["source"] == "cnBeta" and has_cnbeta_widgets(content):
+                    print(f"[FALLBACK] cnBeta — extracted sidebar widgets, not the article; used RSS: {article['url']}")
+                    _rss_fallback_content(article, fallback="rss-page-widgets", allow_minimal=True)
+                    _fallback_body_status(article)
+                    return article
 
                 if content:
                     content = _fix_graphic_tags(content)
