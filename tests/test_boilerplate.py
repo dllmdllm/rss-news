@@ -174,3 +174,36 @@ def test_cnbeta_widgets_are_recognised_before_the_hk_conversion():
     assert has_cnbeta_widgets(f'<p>導言。</p>{CNBETA_WIDGETS}')
     assert not has_cnbeta_widgets('<p>导语。</p><h2>最新资讯</h2><p>正文。</p>')
     assert not has_cnbeta_widgets(None)
+
+
+def _stored_cnbeta(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(build, 'CONTENT_DIR', tmp_path)
+    body = f'<p>比爾·蓋茨批評特朗普推動黃仁勳復職。</p>{CNBETA_WIDGETS}'
+    digest = hashlib.sha256(body.encode()).hexdigest()
+    article = {'id': 'cnb', 'source': 'cnBeta', 'url': 'https://www.cnbeta.com.tw/articles/tech/1590418.htm',
+               'title': '比爾·蓋茨批評特朗普', 'content': body, 'content_hash': digest, 'body_status': 'available',
+               'content_quality': {'fallback': 'none', 'origin': 'article-html', 'completeness': 'extracted'}}
+    (tmp_path / 'cnb.json').write_text(json.dumps({'version': 1, 'content': body, 'content_hash': digest,
+                                                   'quality': article['content_quality']}), encoding='utf-8')
+    return article
+
+
+def test_cleaned_cnbeta_sidebar_body_is_partial_and_queued_again(tmp_path, monkeypatch):
+    # Codex review on #63: the surviving lead must not stay labelled full text.
+    article = _stored_cnbeta(tmp_path, monkeypatch)
+    build._finalize_article_body(article)
+    assert text_of(article['content']) == '比爾·蓋茨批評特朗普推動黃仁勳復職。'
+    quality = article['content_quality']
+    assert quality['fallback'] == 'rss-page-widgets' and quality['completeness'] == 'unverified'
+    assert article['body_status'] == 'partial' and build._needs_body(article)
+    assert article['content_hash'] == hashlib.sha256(article['content'].encode()).hexdigest()
+    again = dict(article)
+    build._finalize_article_body(again)            # idempotent
+    assert again['content'] == article['content'] and again['content_quality']['fallback'] == 'rss-page-widgets'
+
+
+def test_stored_cnbeta_sidebar_body_is_never_restored_as_verified_full_text(tmp_path, monkeypatch):
+    article = _stored_cnbeta(tmp_path, monkeypatch)
+    previous = dict(article)
+    assert build._verified_prior_body(dict(article, content=None), previous) is None

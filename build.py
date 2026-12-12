@@ -71,7 +71,7 @@ from src.llm_client import (LLM_API_KEY, circuit_reason as llm_circuit_reason,
                             open_circuit as open_llm_circuit, provider_fingerprint,
                             response_counts as llm_response_counts)
 from src.media_fields import repair_thumbnail, repair_inline_images
-from src.boilerplate import strip_known_boilerplate
+from src.boilerplate import has_cnbeta_widgets, strip_known_boilerplate
 from src.media_qa import inventory as media_inventory, run_media_qa, notify_media_qa
 from src.trends_watch import sync_trending_keywords
 from src.entity_digest import generate_entity_digests
@@ -651,6 +651,10 @@ def _verified_prior_body(article: dict, previous: dict | None):
     if (not record or not record.get("content") or quality.get("fallback") != "none" or
             text_status(dict(previous, content=record['content'], content_quality=quality)) not in {'available', 'withdrawn'}):
         return None
+    # A stored cnBeta extraction that is the page sidebar plus the lead is a
+    # known failure, not full text (src/boilerplate.py).
+    if article.get("source") == "cnBeta" and has_cnbeta_widgets(record["content"]):
+        return None
     actual = hashlib.sha256(record['content'].encode('utf-8')).hexdigest()
     if any(expected and expected != actual for expected in
            (record.get('content_hash'), previous.get('content_hash'))):
@@ -801,9 +805,15 @@ def _finalize_article_body(a):
         a['content_quality'] = content_quality(content, source=a.get('source', ''), fallback=fallback)
     # Exact source-verified boilerplate (src/boilerplate.py), before the
     # hero dedupe so a removed stamp can no longer hide a leading duplicate.
+    # cnBeta sidebar captured instead of the article: what survives the
+    # cleaning is only the lead, so it is partial (and re-scraped), never
+    # verified full text.
+    page_widgets = a.get('source') == 'cnBeta' and has_cnbeta_widgets(content)
     content, was_cleaned = strip_known_boilerplate(content, a.get('source', ''))
     if was_cleaned:
         flags['cleaned'] = True
+    if page_widgets:
+        fallback = 'rss-page-widgets'
     content, was_deduped = remove_duplicate_leading_thumbnail(content, a.get('thumbnail'))
     if was_deduped:
         flags['deduped'] = True
@@ -825,6 +835,9 @@ def _finalize_article_body(a):
         for key in ('origin', 'completeness', 'omitted_invalid_images'):
             if key in previous_quality:
                 a['content_quality'][key] = previous_quality[key]
+        if page_widgets:
+            a['content_quality']['completeness'] = 'unverified'
+            a['body_status'] = 'partial'
     if a['content'] != original or not a.get('content_hash'):
         # Rebind only an intentional transform of the checked original bytes.
         # Keep literal support only when it still verifies against this body;

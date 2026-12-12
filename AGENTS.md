@@ -507,7 +507,8 @@ HK01「（全文完）」及之後推廣；RTHK `sdc.rthk.hk` 1x1 追蹤圖。
 cnBeta：trafilatura 漏咗正文嗰陣會執成個側欄（「最新資訊」→「編輯精選」→熱門評論→
 相關文章→Top 10，2026-12-12 實測 1/78，原文五段只剩導言）；兩個標題連住先刪。
 新 scrape 撞到就唔當全文：用 RSS 導言（cnBeta RSS 只有一段）標 `rss-page-widgets`
-（partial，閱讀頁顯示「正文未完整」），下個 build 照常再試。
+（partial，閱讀頁顯示「正文未完整」），下個 build 照常再試。已儲存嘅中招正文清完都係
+標 `rss-page-widgets`，`_verified_prior_body()` 亦唔會當佢係已核實全文還原（Codex #63）。
 
 - 規則只刪唔加、idempotent，冇改動就原 byte 返回（唔好重新 serialize）
 - ⚠️ **唔好憑一頁估 pattern**；加規則要先喺已儲存正文點數，test 要包括「正文入面
