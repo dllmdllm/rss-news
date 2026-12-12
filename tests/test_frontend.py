@@ -1158,10 +1158,33 @@ def test_mobile_summary_box_keeps_left_accent():
     # 黃色 accent）唔一致。剝走 CSS comment 先——註釋本身提住 border-top。
     html = (ROOT / "docs/article.html").read_text(encoding="utf-8")
     css = re.sub(r"/\*.*?\*/", "", html, flags=re.S)
-    at = css.index(".summary-box {", css.index("@media (max-width: 900px)"))
+    at = css.index(".summary-box {", css.index("@media (max-width: 800px)"))
     rule = css[at:css.index("}", at)]
     assert "border-top" not in rule, "手機唔可以將 accent 搬去頂邊"
     assert "border-left-width: 0" not in rule, "手機要保留左邊 accent"
+
+
+def test_mobile_breakpoint_is_the_same_in_every_file():
+    # 手機版 ≤800px、兩欄由 801px 起。Safari 垂直分頁令內屏打橫得返 ~866px，
+    # 2026-12-12 由 900 改 800；淨係漏改一個檔就會變半頁手機版、半頁兩欄。
+    # 801px 起嘅細分段（例如 801–900 收 emoji）可以有自己嘅 max-width。
+    files = [ROOT / "docs/index.html", ROOT / "docs/article.html",
+             *sorted((ROOT / "docs/css").glob("*.css")), *sorted((ROOT / "docs/js").glob("*.js"))]
+    seen, bad = [], []
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        for query in re.findall(r"@media[^{]*|matchMedia\([^)]*\)", text):
+            has_tablet_floor = "min-width: 801px" in query
+            for kind, px in re.findall(r"(max|min)-width:\s*(\d+)px", query):
+                px = int(px)
+                if not 700 <= px <= 1000:
+                    continue
+                seen.append((path.name, kind, px))
+                ok = (kind, px) == ("min", 801) or (kind == "max" and (px == 800 or has_tablet_floor))
+                if not ok:
+                    bad.append((path.name, query.strip()))
+    assert {name for name, _, _ in seen} >= {"index.html", "article.html", "index.js"}
+    assert not bad, bad
 
 
 def test_main_column_blocks_share_one_width_cap():

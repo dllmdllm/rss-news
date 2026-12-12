@@ -623,9 +623,9 @@ Body 嘅 view state class 係 `mobile-${view}`（`mobile-home` / `mobile-ai` / `
 `.mobile-settings`**——settings view 時 body 都有 `mobile-settings` token，一條 bare
 `.mobile-settings { display: none }` 會連 body 一齊藏，成頁黑屏兼經 localStorage persist
 （2026-07-12 修復；之前一直誤當 SW stale cache 醫）。Inline script 亦只會喺
-`max-width: 900px` 先加 mobile class，desktop 唔受舊 localStorage 影響。
+`max-width: 800px` 先加 mobile class，desktop 唔受舊 localStorage 影響。
 
-### 平板／摺疊機打橫（901–1180px）用兩欄
+### 手機版 ≤800px；801–1180px 用兩欄（平板／摺疊機打橫）
 
 iPhone Duo 內屏打橫係 951 CSS px 闊、得 ~600px 高（iPad 打橫 1024 都喺呢個範圍）。
 桌面三欄喺度會擠爆：文章頁「大」字體下左 280 + 右 400，正文得 ~270px、閱讀時間
@@ -633,9 +633,17 @@ iPhone Duo 內屏打橫係 951 CSS px 闊、得 ~600px 高（iPad 打橫 1024 �
 
 - 文章頁：正文 + 右欄（AI → 同來源新聞），返回掣搬入工具列；收埋 AI 就正文全闊
 - 首頁：分類變正文頂一行打橫碌嘅 chip（展開嘅來源跟喺後面），AI 工作台留右欄
-- `tests/test_foldable_layout_browser.py` 守住 951px 正文闊度、冇重疊，同埋 1280px
-  以上維持三欄。改 breakpoint 要喺三種姿勢重新截圖睇過（外屏 382、內屏打直 669、
-  打橫 951）
+- **手機版界線係 800 唔係 900**：Safari 開垂直分頁食 ~85px，內屏打橫得 ~866px，
+  用 900 會跌返手機版（底部 tab bar 喺 ~585px 高嘅打橫畫面，owner 截圖 2026-12-12）。
+  CSS、inline script、`index.js` 同 `reader-loop.css` 全部用 `max-width: 800px` /
+  `min-width: 801px`，`test_mobile_breakpoint_is_the_same_in_every_file` 守住漏改
+- 801–900px 收起「優先／最新／綜合」嘅 emoji（`.mode-icon`），等搜尋格唔會縮到
+  得 60px；topbar 係 sticky，打橫唔好拆兩行
+- 首頁頭條圖 `.lead-media` 一定要 `width: 100%`：`aspect-ratio` 加 `max-height`
+  會將高度上限換算成闊度上限，卡闊過 427／480px 就變「圖喺左、右邊一片空白」
+- `tests/test_foldable_layout_browser.py` 守住五種姿勢：外屏 382、內屏打直 669、
+  打直＋垂直分頁 584 維持手機版；打橫＋垂直分頁 866、打橫 951 用兩欄（正文闊度、
+  冇重疊、topbar 一行）；1280px 以上三欄。改 breakpoint 要五種姿勢重新截圖睇過
 
 ### articles_index.json 係 homepage payload
 
@@ -849,7 +857,7 @@ clamp 咗 2 行，但關鍵句每句 10-80 字，長啲嘅直接變「……」�
 `mobile-sub-ai` 有三個 mode：`priority` / `category` / `analysis`。
 之前得頭兩個，而分析欄（`.ai`）係硬疊喺清單下面一路捲落去，一頁好長又分唔清。
 而家 `analysis` 顯示 `.ai` 收起 `.main`，另外兩個相反——靠 `body.ai-mode-analysis`
-呢個 class 二選一（CSS 喺 `index.html` 嘅 `@media (max-width: 900px)` 入面，
+呢個 class 二選一（CSS 喺 `index.html` 嘅 `@media (max-width: 800px)` 入面，
 class 由 `updateMobileSubUi()` toggle）。
 `analysis` 同 `priority` 一樣唔帶 `aiCat`/`aiSource` 篩選（見 `syncStateFromMobile()`）。
 

@@ -7,5 +7,5 @@
 .summary-unverified { display: inline-block; font-size: .75em; font-weight: normal; border: 1px solid currentColor; border-radius: .2rem; padding-inline: .2rem; }
 .snapshot-update-prompt:not([hidden]) { position: fixed; right: 1rem; bottom: 1rem; z-index: 80; max-width: min(36rem, calc(100vw - 2rem)); display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .7rem; border: 1px solid var(--border, #777); border-radius: .5rem; background: var(--panel, #20272d); color: var(--text, #fff); box-shadow: 0 .2rem 1rem #0003; }
 .snapshot-update-prompt button { cursor: pointer; padding: .4rem .6rem; }
-@media (max-width: 900px) { .snapshot-update-prompt:not([hidden]) { bottom: calc(5rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 800px) { .snapshot-update-prompt:not([hidden]) { bottom: calc(5rem + env(safe-area-inset-bottom)); } }
 .summary-limits { font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; }
