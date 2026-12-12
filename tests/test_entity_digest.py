@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -114,13 +115,6 @@ def test_canonical_entity_keeps_place_granularity():
     assert canonical_entity("places", "廣東東部沿岸") == "廣東東部"
 
 
-def test_graph_builder_uses_same_canonicalisation():
-    # build.py 個 graph builder 之前用 raw name（連 zhconv 都冇），所以
-    # graph.json 同 entities.json 嘅實體名對唔上。
-    source = (Path(__file__).resolve().parents[1] / "build.py").read_text(encoding="utf-8")
-    assert "canonical_entity(etype, raw)" in source, "graph builder 要用返同一套 canonicalisation"
-
-
 def test_apple_aliases_are_exact_and_company_scoped(monkeypatch):
     assert ED.canonical_entity('companies', 'Apple') == '蘋果'
     assert ED.canonical_entity('companies', '蘋果公司') == '蘋果'
@@ -159,3 +153,41 @@ def test_entity_correction_invalidates_cached_summary_without_ai(monkeypatch, tm
     assert output['entities'][0]['sig'] != entity['sig']
     asyncio.run(ED.generate_entity_digests([]))
     assert json.loads(ED.OUTPUT_PATH.read_text(encoding="utf-8"))['entities'] == []
+
+
+def _dated(i, **extra):
+    return {'id': f'a{i:02}', 'title': f'Title {i}', 'summary': f'Summary {i}', 'source': 'Publisher',
+            'date': f'2026-12-{i + 1:02}T08:00:00+08:00', 'url': f'https://example.com/{i}', **extra}
+
+
+def test_entity_summary_reads_the_newest_articles():
+    articles = {row['id']: row for row in (_dated(i) for i in range(12))}
+    entity = {'type': 'people', 'name': '人物', 'article_ids': sorted(articles)}
+    assert ED._input_article_ids(entity, articles) == [f'a{i:02}' for i in range(11, 3, -1)]
+    message = ED._entity_user_message(entity, articles)
+    assert 'Title 11' in message and 'Title 0：' not in message
+
+
+def test_entity_input_order_uses_real_time_not_offset_text():
+    # 08:30+08:00 (00:30Z) is later than 23:00+00:00 the day before.
+    articles = {'late': {**_dated(1), 'id': 'late', 'date': '2026-12-02T08:30:00+08:00'},
+                'early': {**_dated(1), 'id': 'early', 'date': '2026-12-01T23:00:00+00:00'}}
+    entity = {'type': 'people', 'name': '人物', 'article_ids': ['early', 'late']}
+    assert ED._input_article_ids(entity, articles) == ['late', 'early']
+
+
+def test_entity_signature_ignores_members_outside_the_input():
+    articles = {row['id']: row for row in (_dated(i) for i in range(2, 12))}
+    entity = {'type': 'people', 'name': '人物', 'article_ids': sorted(articles)}
+    before = ED._entity_sig(entity, articles)
+    older = {**articles, 'a00': _dated(0)}
+    assert ED._entity_sig({**entity, 'article_ids': sorted(older)}, older) == before
+    newer = {**articles, 'a20': _dated(20)}
+    assert ED._entity_sig({**entity, 'article_ids': sorted(newer)}, newer) != before
+
+
+def test_entity_cap_matches_what_the_homepage_shows():
+    source = (Path(__file__).resolve().parents[1] / 'docs/js/index.js').read_text(encoding='utf-8')
+    block = source[source.index('function renderEntities'):]
+    shown = int(re.search(r'\.slice\(0, (\d+)\)', block).group(1))
+    assert ED.ENTITY_MAX_PER_TYPE == shown, '每類寫幾多個摘要要同首頁顯示數目一致'

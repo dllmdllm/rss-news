@@ -90,7 +90,7 @@ def test_removed_read_later_controls_preserve_saved_data_and_reader_routes(brows
             assert page.locator('#mobileTabs [data-view="ai"]').is_visible()
             page.locator('#mobileTabs [data-view="search"]').click()
         else:
-            assert page.locator('#summaryPlayTab').is_visible()
+            assert page.locator('aside.ai').is_visible()
         page.locator('#search').fill('香港')
         page.wait_for_function('document.querySelector("#searchResultTitle").textContent.includes("4 篇匹配報道")')
         assert page.locator('[data-save-later], .save-later, option[value="saved"]').count() == 0

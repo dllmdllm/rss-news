@@ -36,7 +36,6 @@ def _require_node():
     [
         "docs/js/common.js",
         "docs/js/index.js",
-        "docs/js/summary-player.js",
         "docs/js/article.js",
         "docs/sw.js",
     ],
@@ -170,32 +169,6 @@ def test_index_and_categories_css_use_matching_category_colors():
             f"{zh} ({slug}): index.html #{hex_val} = rgb({expected_rgb}) "
             f"but categories.css has rgb({actual_rgb})"
         )
-
-
-def test_graph_container_does_not_use_transform_animation():
-    source = (ROOT / "docs" / "graph.html").read_text(encoding="utf-8")
-    cy_rule = re.search(r"#cy\s*\{(?P<body>.*?)\n\s*\}", source, re.S)
-    assert cy_rule, "#cy rule missing"
-    body = cy_rule.group("body")
-    assert "transform" not in body
-    assert "animation" not in body
-
-
-def test_graph_uses_saved_font_size_for_sidebar_and_nodes():
-    source = (ROOT / "docs" / "graph.html").read_text(encoding="utf-8")
-    assert 'localStorage.getItem("fontSize")' in source
-    assert 'document.body.classList.add("fs-" + fs)' in source
-    assert "body.fs-2 .sidebar-articles a" in source
-    assert "graphScale = [1, 1.18, 1.38][fsLevel]" in source
-
-
-def test_graph_has_time_and_node_limit_controls():
-    source = (ROOT / "docs" / "graph.html").read_text(encoding="utf-8")
-    assert 'class="filter-btn range-btn"' in source
-    assert 'id="node-limit"' in source
-    assert 'class="filter-btn type-btn active"' in source
-    assert "nodeRecentCount" in source
-    assert "edgeRecentCount" in source
 
 
 def test_index_bootstrap_renders_articles_without_runtime_error():
@@ -403,9 +376,7 @@ def test_frontend_avoids_inline_click_handlers():
     paths = [
         ROOT / "docs" / "index.html",
         ROOT / "docs" / "article.html",
-        ROOT / "docs" / "graph.html",
         ROOT / "docs" / "upcoming.html",
-        ROOT / "docs" / "entities.html",
     ]
     for path in paths:
         assert "onclick=" not in path.read_text(encoding="utf-8")
@@ -479,17 +450,15 @@ def test_payload_is_complete_rejects_empty_sources_and_articles():
     fn = _extract_js_function(source, "payloadIsComplete")
     js = fn + """
     const complete = {
-      articles: [{ summary: "x", sentiment: "neutral" }],
+      articles: [{ summary: "x" }],
       sources: { "明報": {} },
       trending_topics: [],
     };
-    const missingSentiment = { ...complete, articles: [{summary:"x"}] };
     const emptySources = { ...complete, sources: {} };
     const emptyArticles = { ...complete, articles: [] };
     const noSources = { ...complete, sources: null };
 
     if (payloadIsComplete(complete) !== true) throw new Error("complete payload rejected");
-    if (payloadIsComplete(missingSentiment) !== false) throw new Error("legacy index missing sentiment accepted");
     if (payloadIsComplete(emptySources) !== false) throw new Error("empty sources accepted");
     if (payloadIsComplete(emptyArticles) !== false) throw new Error("empty articles accepted");
     if (payloadIsComplete(noSources) !== false) throw new Error("null sources accepted");
@@ -530,8 +499,8 @@ def test_storage_get_survives_localstorage_securityerror():
 
 def test_common_js_storage_get_survives_localstorage_securityerror():
     # 2026-07-21 audit finding: setupThemeMode/setupTextOnlyMode/
-    # setupFontSize 之前直接 call localStorage.getItem，喺 entities.html/
-    # upcoming.html/graph.html page-init 時執行——封鎖 cookies 環境會令
+    # setupFontSize 之前直接 call localStorage.getItem，喺 upcoming.html
+    # page-init 時執行——封鎖 cookies 環境會令
     # 呢幾個 page 初始化失敗，同 index.js 果個已經修好嘅 bug 係同一類。
     node = _require_node()
     source = (ROOT / "docs/js/common.js").read_text(encoding="utf-8")
@@ -956,70 +925,6 @@ def test_service_worker_cache_key_preserves_generation_query():
     assert result.returncode == 0, result.stderr
 
 
-def _tts_chunk_max() -> int:
-    """讀 production 真實常數，唔好喺 test 度自己寫死一個——
-    寫死嘅話有人將 production 改返做 9999，test 一樣照 pass（親身踩過）。"""
-    source = (ROOT / "docs/js/index.js").read_text(encoding="utf-8")
-    m = re.search(r"const TTS_CHUNK_MAX = (\d+);", source)
-    assert m, "揾唔到 TTS_CHUNK_MAX"
-    return int(m.group(1))
-
-
-def test_tts_chunk_max_stays_within_ios_safe_range():
-    # iOS Safari 對長 utterance 會靜靜哋失敗，實測安全範圍大約 200 字以下。
-    assert 40 <= _tts_chunk_max() <= 200, (
-        "TTS_CHUNK_MAX 超出 iOS 安全範圍——正正係 2026-07-25『ios 聽早報冇聲』"
-        "嗰個 bug（當時成篇 487 字塞一個 utterance）"
-    )
-
-
-def test_split_for_tts_chunks_stay_under_ios_limit():
-    # iOS Safari 對長 utterance 會靜靜哋唔出聲／讀到一半死（2026-07-25 用戶
-    # 報告「ios 聽早報冇聲」，實測當時全文 487 字塞晒落一個 utterance）。
-    # 桌面 Chrome 冇事，所以之前一直冇為意。
-    node = _require_node()
-    source = (ROOT / "docs/js/index.js").read_text(encoding="utf-8")
-    js = "\n".join([
-        f"const TTS_CHUNK_MAX = {_tts_chunk_max()};",
-        _extract_js_function(source, "splitForTts"),
-        """
-        const brief = "港聞一。".repeat(60) + "最後一句冇句號收尾";
-        const chunks = splitForTts(brief);
-        if (!chunks.length) throw new Error("no chunks produced");
-        for (const c of chunks) {
-          if (c.length > TTS_CHUNK_MAX) {
-            throw new Error("chunk too long: " + c.length);
-          }
-        }
-        // 冇漏字：接返埋要同原文一樣
-        if (chunks.join("") !== brief) {
-          throw new Error("text lost while chunking");
-        }
-        """,
-    ])
-    result = subprocess.run([node, "-e", js], cwd=ROOT, text=True, capture_output=True)
-    assert result.returncode == 0, result.stderr
-
-
-def test_split_for_tts_handles_one_giant_unpunctuated_sentence():
-    # 斷句靠標點，但一句冇標點嘅超長句唔可以令個 chunk 爆上限。
-    node = _require_node()
-    source = (ROOT / "docs/js/index.js").read_text(encoding="utf-8")
-    js = "\n".join([
-        f"const TTS_CHUNK_MAX = {_tts_chunk_max()};",
-        _extract_js_function(source, "splitForTts"),
-        """
-        const chunks = splitForTts("字".repeat(500));
-        if (chunks.some((c) => c.length > TTS_CHUNK_MAX)) {
-          throw new Error("hard split failed");
-        }
-        if (chunks.join("").length !== 500) throw new Error("length changed");
-        """,
-    ])
-    result = subprocess.run([node, "-e", js], cwd=ROOT, text=True, capture_output=True)
-    assert result.returncode == 0, result.stderr
-
-
 def test_morning_brief_is_collapsible():
     # 用戶要求「今日早報想可以一 click 就收埋」。
     source = (ROOT / "docs/js/index.js").read_text(encoding="utf-8")
@@ -1028,14 +933,6 @@ def test_morning_brief_is_collapsible():
     assert "BRIEF_COLLAPSE_KEY" in source, "摺疊狀態要 persist"
     css = (ROOT / "docs/index.html").read_text(encoding="utf-8")
     assert ".morning-brief.collapsed .morning-brief-body" in css, "缺少收埋嘅 CSS"
-
-
-def test_brief_tts_button_does_not_toggle_collapse():
-    # TTS 掣坐喺可撳嘅標題行入面，冇 stopPropagation 就會撳播放連帶摺埋。
-    source = (ROOT / "docs/js/index.js").read_text(encoding="utf-8")
-    idx = source.index('$("briefTts")?.addEventListener')
-    handler = source[idx:idx + 220]
-    assert "stopPropagation" in handler, "TTS 掣要 stopPropagation"
 
 
 def test_source_health_heading_not_duplicated():
@@ -1064,71 +961,6 @@ def test_ai_rail_renders_timeline():
     assert "digest.timeline" in fn or "d.timeline" in fn or "digest && digest.timeline" in fn
     html = (ROOT / "docs/index.html").read_text(encoding="utf-8")
     assert 'id="timelineBlock"' in html and 'id="timelineList"' in html
-
-
-def test_mood_block_counts_all_three_sentiments():
-    node = _require_node()
-    source = (ROOT / "docs/js/index.js").read_text(encoding="utf-8")
-    js = "\n".join([
-        """
-        const state = { articles: [], sentiment: "" };
-        const MOOD_META = { negative:{label:"負面"}, neutral:{label:"中性"}, positive:{label:"正面"} };
-        const nodes = {};
-        function $(id){ return nodes[id] || (nodes[id] = { hidden: true, textContent: "", innerHTML: "" }); }
-        function esc(s){ return String(s); }
-        """,
-        _extract_js_function(source, "renderMood"),
-        """
-        const list = [
-          {sentiment:"negative"},{sentiment:"negative"},{sentiment:"negative"},
-          {sentiment:"neutral"},
-          {sentiment:"positive"},
-          {sentiment:undefined},
-        ];
-        renderMood(list);
-        if ($("moodBlock").hidden) throw new Error("block stayed hidden");
-        if ($("moodCount").textContent !== "5 篇") {
-          throw new Error("bad total: " + $("moodCount").textContent);
-        }
-        const html = $("moodBar").innerHTML;
-        for (const k of ["negative","neutral","positive"]) {
-          if (!html.includes('data-sentiment="' + k + '"')) throw new Error("missing chip " + k);
-        }
-        if (!html.includes("60%")) throw new Error("negative should be 60%: " + html);
-        """,
-    ])
-    result = subprocess.run([node, "-e", js], cwd=ROOT, text=True, capture_output=True)
-    assert result.returncode == 0, result.stderr
-
-
-def test_mood_block_hides_when_no_sentiment_data():
-    node = _require_node()
-    source = (ROOT / "docs/js/index.js").read_text(encoding="utf-8")
-    js = "\n".join([
-        """
-        const state = { articles: [], sentiment: "" };
-        const MOOD_META = { negative:{label:"負面"}, neutral:{label:"中性"}, positive:{label:"正面"} };
-        const nodes = {};
-        function $(id){ return nodes[id] || (nodes[id] = { hidden: true, textContent: "", innerHTML: "" }); }
-        function esc(s){ return String(s); }
-        """,
-        _extract_js_function(source, "renderMood"),
-        """
-        renderMood([{title:"冇 sentiment"}]);
-        if (!$("moodBlock").hidden) throw new Error("should stay hidden with no data");
-        """,
-    ])
-    result = subprocess.run([node, "-e", js], cwd=ROOT, text=True, capture_output=True)
-    assert result.returncode == 0, result.stderr
-
-
-def test_sentiment_filter_is_wired_into_filtering_and_has_an_exit():
-    source = (ROOT / "docs/js/index.js").read_text(encoding="utf-8")
-    fn = _extract_js_function(source, "filteredArticles")
-    assert "state.sentiment" in fn, "sentiment 要真係參與篩選"
-    # 篩咗之後一定要有退出方式，否則用戶困死喺 filter 狀態
-    assert 'id="clearSentiment"' in source, "缺少清除輿情篩選嘅掣"
-    assert 'closest("#clearSentiment")' in source, "清除掣冇 handler"
 
 
 def test_related_articles_prefers_semantic_similar_map():
@@ -1440,16 +1272,15 @@ def _js_object_keys(text, anchor):
 
 
 def test_every_feed_category_is_wired_into_the_whole_frontend():
-    """加一個新分類要改九個唔同位（feeds.py 之外仲有 8 個前端 list／map／CSS）。
+    """加一個新分類要改八個唔同位（feeds.py 之外仲有 7 個前端 list／map／CSS）。
     2026-07-30 加「外媒」嗰陣逐個揾出嚟——漏咗任何一個都唔會報錯，只會靜靜哋
-    冇咗個掣、冇咗顏色、或者喺 graph 度俾 whitelist 濾走。"""
+    冇咗個掣或者冇咗顏色。知識圖譜（graph.html CAT_WL）2026-12-12 已刪。"""
     import importlib
     feeds = importlib.import_module("src.feeds")
     cats = {f["category"] for f in feeds.RSS_FEEDS}
 
     index_js = (ROOT / "docs/js/index.js").read_text(encoding="utf-8")
     common_js = (ROOT / "docs/js/common.js").read_text(encoding="utf-8")
-    graph = (ROOT / "docs/graph.html").read_text(encoding="utf-8")
     index_html = (ROOT / "docs/index.html").read_text(encoding="utf-8")
     css = (ROOT / "docs/css/categories.css").read_text(encoding="utf-8")
 
@@ -1460,7 +1291,6 @@ def test_every_feed_category_is_wired_into_the_whole_frontend():
         "index.js categoryEmoji":      _js_object_keys(index_js, "const categoryEmoji ="),
         "index.js categoryClass":      _js_object_keys(index_js, "function categoryClass"),
         "common.js CATEGORIES":        _js_list(common_js, "const CATEGORIES ="),
-        "graph.html CAT_WL":           _js_list(graph, "const CAT_WL ="),
     }
     for where, got in checks.items():
         missing = cats - got
@@ -1504,28 +1334,6 @@ def test_ics_exclusive_end_date_is_timezone_independent(tz):
       }
     '''
     result = subprocess.run([_require_node(), '-e', script], env={**os.environ, 'TZ':tz}, capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr
-
-
-def test_brief_tts_ignores_old_callbacks_and_exposes_failure():
-    source = (ROOT / 'docs/js/index.js').read_text(encoding="utf-8")
-    script = '''
-      let briefGeneration = 0, briefSpeaking = true, briefChunks = ['first','second'];
-      const button = {classList:{remove(){}}, textContent:''};
-      const $ = () => button;
-      const window = {speechSynthesis:{cancel(){}, speak(u){globalThis.last=u;}}};
-      function SpeechSynthesisUtterance(text){this.text=text;}
-    ''' + '\n'.join(_extract_js_function(source, name) for name in ['resetBriefTtsBtn','stopBriefTts','speakNextChunk']) + '''
-      speakNextChunk(null);
-      const old = last;
-      stopBriefTts();
-      briefSpeaking = true; briefChunks = ['new']; speakNextChunk(null);
-      old.onend(); old.onerror();
-      if (last.text !== 'new' || !briefSpeaking) throw Error('stale callback changed new playback');
-      last.onerror();
-      if (button.textContent !== '朗讀失敗，請再試' || briefSpeaking) throw Error('failure not shown');
-    '''
-    result = subprocess.run([_require_node(), '-e', script], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
 
 
@@ -1663,33 +1471,6 @@ def test_source_health_ages_observations_without_discarding_history():
     assert result.returncode == 0, result.stderr
 
 
-def test_mood_bar_ignores_default_sentiment_of_unanalysed_articles():
-    # build 會將未分析文章補做 neutral；AI 停咗嗰陣條 bar 唔可以變 100% 中性。
-    node = _require_node()
-    source = (ROOT / "docs/js/index.js").read_text(encoding="utf-8")
-    js = "\n".join([
-        """
-        const state = { articles: [], sentiment: "" };
-        const MOOD_META = { negative:{label:"負面"}, neutral:{label:"中性"}, positive:{label:"正面"} };
-        const nodes = {};
-        function $(id){ return nodes[id] || (nodes[id] = { hidden: true, textContent: "", innerHTML: "" }); }
-        """,
-        _extract_js_function(source, "renderMood"),
-        """
-        renderMood([{sentiment:"neutral", analysis_status:"pending"},
-                    {sentiment:"neutral", analysis_status:"pending-budget"}]);
-        if (!$("moodBlock").hidden) throw new Error("unanalysed defaults must not show a mood bar");
-        renderMood([{sentiment:"negative", analysis_status:"available"},
-                    {sentiment:"neutral", analysis_status:"pending"}]);
-        if ($("moodCount").textContent !== "1 篇") throw new Error("bad total: " + $("moodCount").textContent);
-        renderMood([{sentiment:"neutral", analysis_status:"pending"}]);
-        if (!$("moodBlock").hidden) throw new Error("block must hide again when nothing is analysed");
-        """,
-    ])
-    result = subprocess.run([node, "-e", js], cwd=ROOT, text=True, capture_output=True)
-    assert result.returncode == 0, result.stderr
-
-
 def test_article_sentiment_chip_needs_a_real_analysis():
     node = _require_node()
     source = (ROOT / "docs/js/article.js").read_text(encoding="utf-8")
@@ -1715,8 +1496,8 @@ def test_homepage_projection_only_carries_fields_a_page_reads():
     from src.index_projection import INDEX_FIELDS
     readers = "".join((ROOT / path).read_text(encoding="utf-8") for path in (
         "docs/js/index.js", "docs/js/common.js", "docs/js/reader-updates.js", "docs/js/reader-state.js",
-        "docs/js/event-reading.js", "docs/js/source-evidence.js", "docs/js/summary-player.js",
-        "docs/js/story-groups.js", "docs/graph.html", "docs/entities.html", "docs/index.html"))
+        "docs/js/event-reading.js", "docs/js/source-evidence.js",
+        "docs/js/story-groups.js", "docs/index.html", "tools/daily_report.py"))
     # duplicate_count is kept deliberately as duplicate-group provenance
     # (test_build.test_save_index_preserves_duplicate_provenance).
     unread = [field for field in INDEX_FIELDS if field not in readers and field != "duplicate_count"]

@@ -347,3 +347,12 @@ def test_cli_failure_remains_unverified_and_does_not_dump_exception_body(tmp_pat
     assert V.main() == 1
     raw = out.read_text(encoding='utf-8')
     assert '"status": "unverified"' in raw and 'private body' not in raw
+
+
+def test_core_paths_exist_in_the_published_site():
+    # A deleted frontend file left in CORE_PATHS makes every post-push check
+    # unverified, which also suppresses the morning report (2026-12-12: the
+    # removed desktop player was still listed here).
+    docs = Path(__file__).resolve().parents[1] / 'docs'
+    missing = [path for path in V.CORE_PATHS if not path.startswith('data/') and not (docs / path).is_file()]
+    assert missing == []

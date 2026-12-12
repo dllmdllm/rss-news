@@ -21,7 +21,7 @@ function safeArticleUrl(value) {
 
 // localStorage access itself (not just writes) can throw SecurityError under
 // blocked-cookies/private-mode. setupThemeMode/setupTextOnlyMode/setupFontSize
-// run at page-init time on entities.html/upcoming.html/graph.html — an
+// run at page-init time on upcoming.html — an
 // unguarded getItem() there used to be able to crash init before any UI
 // wired up, the same failure class fixed in index.js's storageGet()
 // (2026-07-21 audit finding).

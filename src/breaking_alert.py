@@ -19,9 +19,6 @@ from src.event_dates import event_identity
 NTFY_URL   = os.getenv("NTFY_URL", "https://oracle-vpn.tailed0df.ts.net:8447").rstrip("/")
 NTFY_TOKEN = os.getenv("NTFY_TOKEN", "")
 NTFY_TOPIC = os.getenv("NTFY_TOPIC", "news-rss")
-WORKER_URL         = os.getenv("WORKER_URL", "")
-NOTIFY_SECRET      = os.getenv("NOTIFY_SECRET", "")
-SITE_BASE          = "https://dllmdllm.github.io/rss-news"
 
 STATE_PATH            = Path(__file__).parent.parent / "docs" / "data" / "breaking_alerts.json"
 BREAKING_WINDOW_HOURS = 2
@@ -107,23 +104,6 @@ def detect_breaking_clusters(articles: list) -> list[dict]:
             })
 
     return breaking
-
-
-async def _send_worker_push(session: aiohttp.ClientSession, headline: str, article_id: str) -> None:
-    if not WORKER_URL or not NOTIFY_SECRET:
-        return
-    url = f"{SITE_BASE}/article.html?id={article_id}"
-    try:
-        async with session.post(
-            f"{WORKER_URL}/notify",
-            headers={"Authorization": f"Bearer {NOTIFY_SECRET}"},
-            json={"title": "🔴 突發新聞", "body": headline[:120], "url": url},
-            timeout=aiohttp.ClientTimeout(total=15),
-        ) as resp:
-            body = await resp.text()
-            print(f"[breaking] Worker push: {resp.status} {body}")
-    except Exception as exc:
-        print(f"[breaking] Worker push failed: {exc!r}")
 
 
 _LINK_RE = re.compile(r'<a\s+[^>]*href="([^"]+)"[^>]*>(.*?)</a>', re.IGNORECASE | re.DOTALL)
@@ -223,7 +203,6 @@ async def send_breaking_alerts(articles: list) -> None:
                     if 200 <= status < 300:
                         alerted[b["cid"]] = b["date"]
                         print(f"[breaking] Alerted: {b['headline'][:50]}")
-                        await _send_worker_push(session, b["headline"], b["article_id"])
                     else:
                         print(f"[breaking] ntfy returned {status}")
                 except Exception as exc:

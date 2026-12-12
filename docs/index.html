@@ -8,7 +8,6 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-180.png">
   <title>新聞控制台</title>
-  <link rel="stylesheet" href="css/summary-player.css">
   <link rel="stylesheet" href="css/reader-loop.css">
   <style>
     :root {
@@ -420,22 +419,6 @@
     .morning-brief.collapsed .morning-brief-caret { transform: rotate(-90deg); }
     .morning-brief.collapsed .morning-brief-body { display: none; }
     .morning-brief.collapsed .morning-brief-head { margin-bottom: 0; }
-    .morning-brief-tts {
-      border: 1px solid var(--line);
-      background: var(--panel);
-      color: var(--muted);
-      border-radius: 999px;
-      padding: 6px 12px;
-      cursor: pointer;
-      font-size: .85rem;
-      white-space: nowrap;
-      touch-action: manipulation;
-    }
-    .morning-brief-tts.active {
-      color: var(--text);
-      border-color: rgba(70, 194, 166, .5);
-      background: rgba(70, 194, 166, .12);
-    }
     .morning-brief-title {
       display: block;
       margin: 0 0 6px;
@@ -462,8 +445,8 @@
     }
     body.theme-light .morning-brief p { color: #454f5a; }
     body.theme-light .morning-brief ul { color: #33404c; }
-    /* 呢個 palette 係主 source of truth——docs/css/categories.css（graph.html
-       用）跟返呢度嘅顏色（2026-07-21 統一，之前兩邊完全獨立、同一分類撞色）。
+    /* 呢個 palette 係主 source of truth——docs/css/categories.css
+       跟返呢度嘅顏色（2026-07-21 統一，之前兩邊完全獨立、同一分類撞色）。
        改呢度記得同步埋 categories.css 嘅 --cat-rgb（hex 轉 RGB triplet）。 */
     .cat-news { --cat-color: #4da3ff; }
     .cat-world { --cat-color: #a78bfa; }
@@ -848,46 +831,7 @@
     #ptrIndicator.ready { color: var(--accent); border-color: var(--accent); }
 
     /* AI 工作台分析元素（方案 C rail） */
-    /* 今日輿情：一條可撳嘅情緒分佈條。呢個係少數「一眼睇到 AI 幫你讀完晒
-       全部文」嘅呈現方式——排行榜同摘要睇落都只係另一個次序嘅新聞清單。 */
-    .mood-bar {
-      display: flex;
-      height: 10px;
-      border-radius: 999px;
-      overflow: hidden;
-      margin-bottom: 9px;
-      background: var(--line);
-    }
-    .mood-bar > span { display: block; }
-    .mood-seg-negative { background: #e87c7c; }
-    .mood-seg-neutral  { background: #8a97a6; }
-    .mood-seg-positive { background: #46c2a6; }
-    .mood-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .mood-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      border: 1px solid var(--line);
-      background: var(--panel);
-      color: var(--muted);
-      border-radius: 999px;
-      padding: 5px 10px;
-      font-size: .8rem;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-    .mood-chip.active {
-      color: var(--text);
-      border-color: rgba(70, 194, 166, .5);
-      background: rgba(70, 194, 166, .12);
-    }
-    .mood-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-    /* 今日焦點（entities.json）：實體 + AI 近況摘要，撳落去篩返嗰批文。
-       之前呢批數據淨係喺 entities.html 出現，入口收埋喺 rail 最底一行細字。 */
+    /* 今日焦點（entities.json）：實體 + AI 近況摘要，撳落去篩返嗰批文。 */
     .entity-item {
       display: block;
       width: 100%;
@@ -977,10 +921,9 @@
       font-size: .8rem;
       white-space: nowrap;
     }
-    /* 呢三頁（graph / entities / upcoming）本身有齊內容，問題一直係入口
-       收埋喺 rail 最底一行細字，冇人撳。加大打擊面積 + emoji，睇落似
-       「仲有嘢睇」而唔似 footer 連結。graph 特登唔搬入 rail：佢 48 KB，
-       而且 force-directed 圖喺 320px 闊嘅欄度基本上撳唔到。 */
+    /* upcoming.html 有齊內容，問題一直係入口收埋喺 rail 最底一行細字，
+       冇人撳。加大打擊面積 + emoji，睇落似「仲有嘢睇」而唔似 footer 連結。
+       知識圖譜同全部實體兩頁 2026-12-12 已經刪走。 */
     .ai-links {
       display: flex;
       gap: 6px;
@@ -1450,10 +1393,6 @@
         </div>
       </div>
 
-      <div class="desktop-view-tabs" id="desktopViewTabs" role="tablist" aria-label="新聞閱讀方式">
-        <button id="newsListTab" role="tab" aria-selected="true" aria-controls="feed" data-desktop-view="list" type="button">新聞列表</button>
-        <button id="summaryPlayTab" role="tab" aria-selected="false" aria-controls="summaryPlayer" data-desktop-view="player" type="button" tabindex="-1">關鍵句播放</button>
-      </div>
       <section class="morning-brief" id="morningBrief" hidden></section>
       <div id="updatePrompt" class="snapshot-update-prompt" role="status" hidden><span id="updateMessage"></span><button id="applySnapshotUpdate" type="button">載入新資料</button><button id="dismissSnapshotUpdate" type="button">稍後</button></div>
       <article class="lead" id="leadStory"></article>
@@ -1475,19 +1414,7 @@
       </div>
       <p class="ai-note" id="collectionWindowNote">目前新聞：過去24小時；收錄受來源索引及每輪請求預算限制，未收齊會標示待續抓。</p>
       <span class="ai-note" id="updateCheckStatus" role="status"></span>
-      <section class="summary-player" id="summaryPlayer" role="tabpanel" aria-labelledby="summaryPlayTab" hidden>
-        <div class="summary-controls">
-          <button type="button" data-player-toggle aria-pressed="false">▶ 繼續</button>
-          <label>速度 <select data-player-speed aria-label="關鍵句捲動速度"><option value="slow">慢</option><option value="normal" selected>中</option><option value="fast">快</option></select></label>
-          <button type="button" data-player-restart>↺ 重新開始</button>
-          <p data-player-count></p><p data-player-status role="status"></p>
-          <button id="keySentenceRetry" type="button" hidden>重新讀取關鍵句</button>
-        </div>
-        <div class="summary-viewport" tabindex="0" role="region" aria-label="已有關鍵句；移入滑鼠或鍵盤焦點可暫停">
-          <div class="summary-track"></div>
-        </div>
-      </section>
-      <section class="feed" id="feed" role="tabpanel" aria-labelledby="newsListTab"></section>
+      <section class="feed" id="feed"></section>
 
       <section class="search-stage" id="searchStage" aria-label="搜尋面板">
         <section class="ai-block">
@@ -1526,10 +1453,6 @@
         <strong>AI 工作台</strong>
         <span id="aiUpdated">同步中</span>
       </div>
-      <section class="ai-block" id="moodBlock" hidden>
-        <h2>🧭 今日輿情 <span id="moodCount"></span></h2>
-        <div id="moodBar"></div>
-      </section>
       <section class="ai-block">
         <h2>話題聚焦</h2>
         <div class="topic-grid" id="topicGrid"></div><div id="eventReadingList" aria-label="多來源閱讀"></div>
@@ -1552,8 +1475,6 @@
         <div id="upcomingList"></div>
       </section>
       <div class="ai-links">
-        <a href="graph.html">🕸️ 知識圖譜</a>
-        <a href="entities.html">🏷️ 全部實體</a>
         <a href="upcoming.html">📅 全部預測</a>
       </div>
     </aside>
@@ -1679,13 +1600,12 @@
   </script>
   <script src="vendor/fuse.min.js?v=20260718-topicfix"></script>
   <script src="js/story-groups.js"></script>
-  <script src="js/common.js?v=20261211-review"></script>
+  <script src="js/common.js?v=20261212-prune"></script>
   <script src="js/reader-state.js"></script>
   <script src="js/event-reading.js"></script>
   <script src="js/reader-updates.js"></script>
   <script src="js/source-evidence.js"></script>
-  <script src="js/summary-player.js"></script>
-  <script src="js/index.js?v=20261211-review"></script>
+  <script src="js/index.js?v=20261212-prune"></script>
 </body>
 </html>
 

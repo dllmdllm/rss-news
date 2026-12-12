@@ -157,7 +157,7 @@ def test_actual_homepage_summary_link_opens_verified_reader_paragraph(browser, n
             assert page.locator('.source-point-links, .article-details, .summary-source-link').count()==0
             assert page.locator('#leadStory .summary-unverified').count()==1
             assert page.locator('#leadStory .ai-note').first.is_visible()
-            assert (page.locator('#mobileTabs [data-view="ai"]') if width==390 else page.locator('#summaryPlayTab')).is_visible()
+            assert (page.locator('#mobileTabs [data-view="ai"]') if width==390 else page.locator('aside.ai')).is_visible()
             # Old saved hash-bound paragraph URLs remain checked internally,
             # without recreating any user-facing evidence control or panel.
             page.goto(base+'/article.html?id='+row['id']+'&quote='+quote(QUOTE)+'&quote_hash='+HASH+'&quote_kind=summary')

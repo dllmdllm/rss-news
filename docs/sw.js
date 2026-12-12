@@ -4,7 +4,7 @@
 //   - images, js, css : stale-while-revalidate
 
 const CACHE_PREFIX = "rss-news-";
-const CACHE   = "rss-news-v297";
+const CACHE   = "rss-news-v298";
 const SHELL   = [
   "./",
   "./index.html",
@@ -16,8 +16,6 @@ const SHELL   = [
   "./js/reader-updates.js",
   "./js/source-evidence.js",
   "./js/index.js",
-  "./js/summary-player.js",
-  "./css/summary-player.css",
   "./css/reader-loop.css",
   "./css/categories.css",
   "./js/article.js",
@@ -84,35 +82,6 @@ function staleWhileRevalidate(req, event) {
     return cached || network;
   });
 }
-
-/* ── Push notifications ──────────────────────────────────────────── */
-
-self.addEventListener("push", event => {
-  let data = {};
-  try { data = event.data?.json() ?? {}; } catch (_) {}
-
-  event.waitUntil(
-    self.registration.showNotification(data.title || "News Pulse", {
-      body:     data.body  || "有突發新聞，點擊查看",
-      icon:     new URL("icon-192.png", self.location.href).href,
-      data:     { url: data.url || self.location.origin },
-      tag:      "breaking",
-      renotify: true,
-      vibrate:  [200, 100, 200],
-    })
-  );
-});
-
-self.addEventListener("notificationclick", event => {
-  event.notification.close();
-  const target = event.notification.data?.url || self.location.origin;
-  event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => {
-      const win = cs.find(c => c.url === target);
-      return win ? win.focus() : clients.openWindow(target);
-    })
-  );
-});
 
 self.addEventListener("fetch", event => {
   const req = event.request;

@@ -19,7 +19,7 @@ body.theme-light {
 /* 呢個 palette 跟 docs/index.html 嘅 --cat-color 值（2026-07-21
    統一）——之前呢兩個檔各自獨立一套顏色，同一個分類（例如「新聞」）喺
    categories.css 係紅色，index.html 顯示緊藍色，audit 先發現。index.html
-   係主頁面，唔改佢嘅顏色；categories.css（graph.html 用緊）改做同步。
+   係主頁面，唔改佢嘅顏色；categories.css 改做同步。
    index.html 本身冇分 light/dark 兩套 --cat-color，dark/light 呢度都用
    返同一組 hue，淨係 active-bg（呢個 concept index.html 冇對應）跟返
    原本嘅深/淺背景邏輯分開定。 */

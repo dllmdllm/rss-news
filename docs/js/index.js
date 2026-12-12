@@ -53,7 +53,6 @@
     topic: "",
     readingStatus: "all",
     panels: {},
-    sentiment: "",   // 今日輿情格撳落去篩（negative / neutral / positive）
     entity: "",      // 今日焦點撳落去篩，格式 "type:name"
     entityIndex: null,  // Map("type:name" -> entity object，攞 article_ids 用
     // 撳 topic chip 之前嘅 category/source snapshot，等「✕ 清除話題」
@@ -61,7 +60,6 @@
     preTopicFilter: null,
     openCategories: new Set(),
     mode: "latest",
-    desktopView: "list",
     query: "",
     fuse: null,
     recentSearches: loadRecentSearches(),
@@ -250,8 +248,6 @@
       if (state.readingStatus !== "all" && window.RssReaderState && !window.RssReaderState.filter([article], state.readingStatus).length) return false;
       const memberships = article.memberships || [{source: article.source, category: article.category}];
       if (!memberships.some(m => (state.category === '全部' || m.category === state.category) && (!state.source || m.source === state.source))) return false;
-      if (state.sentiment && (article.sentiment !== state.sentiment
-          || (article.analysis_status && article.analysis_status !== 'available'))) return false;
       if (entityIds && !entityIds.has(article.id)) return false;
       return RssSearch.matches(article, terms);
     }).map(article => {
@@ -418,7 +414,7 @@
   // right. Without this, a tall brief sticks out below the lead while the
   // category grid ends short, leaving the brief column visually orphaned.
   function fillCategoriesToMatchBrief() {
-    if (state.query.trim() || state.topic || state.category !== "全部" || state.source || state.sentiment || state.entity || state.readingStatus !== "all") return;
+    if (state.query.trim() || state.topic || state.category !== "全部" || state.source || state.entity || state.readingStatus !== "all") return;
     if (window.matchMedia && !window.matchMedia("(min-width: 901px)").matches) return;
     const brief = document.querySelector(".brief");
     const feed = $("feed");
@@ -512,7 +508,7 @@
     // 加 isMobile() gate，唔係 desktop layout 會被殘留嘅 mobile.view 影響
     // （mobile.view 預設 "home"，冇 gate 嘅話 desktop 永遠行平鋪）。
     const mobileFlat = isMobile() && state.mobile.view === "home";
-    if (!state.query.trim() && !mobileFlat && !state.topic && state.category === "全部" && !state.source && !state.sentiment && !state.entity && state.readingStatus === "all") {
+    if (!state.query.trim() && !mobileFlat && !state.topic && state.category === "全部" && !state.source && !state.entity && state.readingStatus === "all") {
       feed.classList.remove("feed-grid");
       disconnectFeedObserver();
       renderCategorySections();
@@ -524,11 +520,9 @@
     // 冇呢個掣就唔知自己身處 filter 狀態、更加唔知點返出去。
     $("resultCount").innerHTML = state.topic
       ? `${list.length} 篇 <button class="clear-filter" id="clearTopic" type="button">✕ 清除話題</button>`
-      : (state.sentiment
-        ? `${list.length} 篇 <button class="clear-filter" id="clearSentiment" type="button">✕ 清除輿情</button>`
-        : (state.entity
-          ? `${list.length} 篇 <button class="clear-filter" id="clearEntity" type="button">✕ 清除焦點</button>`
-          : `${state.matchCount} 篇匹配報道 · ${list.length} 張卡`));
+      : (state.entity
+        ? `${list.length} 篇 <button class="clear-filter" id="clearEntity" type="button">✕ 清除焦點</button>`
+        : `${state.matchCount} 篇匹配報道 · ${list.length} 張卡`);
     if (state.loaded === false) $('resultCount').textContent = '正在讀取文章資料';
     // 「分類重點」只喺真係 render sections 嗰陣先啱；手機時間線係平鋪，
     // 叫返「最新新聞流」。
@@ -536,8 +530,6 @@
       ? `${state.source}新聞流`
       : (state.entity
         ? `${state.entity.split(":")[1] || ""} · 焦點`
-        : state.sentiment
-        ? `${MOOD_META[state.sentiment]?.label || ""}新聞流`
         : state.topic
         ? `${state.topic} · 話題`
         : (state.category === "全部" ? (mobileFlat ? "最新新聞流" : "分類重點") : `${state.category}新聞流`));
@@ -591,7 +583,7 @@
     // When the user has narrowed to a category / source / topic, the AI
     // workstation should reflect that scope — otherwise the priority list
     // keeps showing global picks the user has filtered away.
-    const filterActive = state.query.trim() || state.category !== "全部" || state.source || state.topic || state.sentiment || state.entity || state.readingStatus !== "all";
+    const filterActive = state.query.trim() || state.category !== "全部" || state.source || state.topic || state.entity || state.readingStatus !== "all";
     const pool = filterActive ? (filteredList || filteredArticles()) : state.articles;
     // Score each article once; reuse for sorting, min/max, and badge rendering.
     const scored = pool.map((article) => ({ article, score: criticalScore(article) }));
@@ -789,7 +781,7 @@
     }
     const results = filteredArticles();
     const signature = JSON.stringify([query, state.category, state.source, state.topic, state.readingStatus,
-      state.sentiment, state.entity, state.mode, results.map(a => a.id)]);
+      state.entity, state.mode, results.map(a => a.id)]);
     if (signature !== state.searchSignature) {
       state.searchSignature = signature;
       state.searchLimit = state.restoringSnapshot ? Math.max(20, state.searchLimit || 20) : 20;
@@ -825,12 +817,8 @@
     // renderAiPanel 要行先：佢會set criticalShownIds，renderDailyBrief
     // 靠佢去重（排行＋摘要而家同住 .brief 一欄）。
     renderAiPanel(list);
-    // 輿情用全量文章，唔用 filtered list——否則撳咗「負面」之後個條就變
-    // 100% 負面，睇落好似壞咗。個 chip 嘅 active 狀態先反映當前篩選。
-    renderMood(state.articles);
     renderDailyBrief();
     renderFeed(list);
-    syncDesktopView(list);
     if ($("eventReadingList")) $("eventReadingList").innerHTML = window.RssEventReading?.render(state.topics, list, state.panels) || "";
     renderMobileSideHealth();
     // 來源 chips 靠 state.sources——initial load 時 updateMobileSubUi 行先過
@@ -1094,20 +1082,6 @@
   }
 
   function bindEvents() {
-    $('keySentenceRetry')?.addEventListener('click', () => { keySentenceFailed = false; loadKeySentences(); });
-    $("desktopViewTabs")?.addEventListener("click", event => {
-      const button = event.target.closest('[data-desktop-view]');
-      if (!button) return;
-      state.desktopView = button.dataset.desktopView;
-      syncDesktopView();
-    });
-    $("desktopViewTabs")?.addEventListener("keydown", event => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-      event.preventDefault();
-      state.desktopView = event.key === 'Home' ? 'list' : event.key === 'End' ? 'player' : state.desktopView === 'list' ? 'player' : 'list';
-      syncDesktopView();
-      document.querySelector('#desktopViewTabs [aria-selected="true"]')?.focus();
-    });
     $("readingStatus")?.addEventListener("change", event => { state.readingStatus = event.target.value; renderAll(); });
     window.addEventListener("rss-reader-state", event => { if (event.detail?.statusChanged !== false) renderAll(); });
     applyFontSize(storageGet("rss_font_size") || storageGet("rss_home_font_size") || "normal");
@@ -1157,17 +1131,6 @@
       $("search").value = "";
       renderAll();
     });
-    $("moodBar")?.addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-sentiment]");
-      if (!button) return;
-      const picked = button.dataset.sentiment;
-      // 撳返同一個 = 取消篩選（同 topic chip 一樣嘅 toggle 手感）。
-      state.sentiment = state.sentiment === picked ? "" : picked;
-      // 同 topic 一樣：手機要先切返 home view，唔係會篩咗但停留喺 AI tab
-      // 望住舊內容，用戶唔知發生咩事。
-      showHomeOnMobile();
-      renderAll();
-    });
     $("entityList")?.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-entity]");
       if (!button) return;
@@ -1196,7 +1159,7 @@
       state.query = $('search').value;
       searchDebounce = setTimeout(() => {
         const list = filteredArticles();
-        renderLead(list); renderFeed(list); syncDesktopView(list); renderSearchResults();
+        renderLead(list); renderFeed(list); renderSearchResults();
         if (!state.query.trim()) requestAnimationFrame(fillCategoriesToMatchBrief);
       }, 100);
     };
@@ -1254,10 +1217,6 @@
         }
         renderAll();
       }
-      if (event.target.closest("#clearSentiment")) {
-        state.sentiment = "";
-        renderAll();
-      }
       if (event.target.closest("#clearEntity")) {
         state.entity = "";
         renderAll();
@@ -1267,8 +1226,8 @@
   }
 
   // 列表頁用 slim payload（articles_index.json，冇 key_sentences / entities /
-  // url 等重 field，體積係 articles.json 一半以下）。舊 schema（得 5 個 field，
-  // graph.html 專用年代）或者 fetch 失敗就 fallback 返 articles.json。
+  // url 等重 field，體積係 articles.json 一半以下）。舊 schema 或者 fetch
+  // 失敗就 fallback 返 articles.json。
   // cache: "no-cache" 行 ETag revalidation——內容冇變時 304，唔使成個 payload
   // 重新下載（舊做法 ?Date.now() + no-store 係每次全量）。
   function payloadIsComplete(payload) {
@@ -1279,7 +1238,7 @@
     if (!payload || !Array.isArray(payload.articles) || !payload.trending_topics) return false;
     if (!payload.sources || Object.keys(payload.sources).length === 0) return false;
     if (!payload.articles.length) return false;
-    return "summary" in payload.articles[0] && "sentiment" in payload.articles[0];
+    return "summary" in payload.articles[0];
   }
 
   async function fetchArticleData() {
@@ -1334,7 +1293,6 @@
           <span class="morning-brief-caret" aria-hidden="true">▼</span>
           <strong>🌅 今日早報 · ${dateLabel}</strong>
         </button>
-        <button class="morning-brief-tts" id="briefTts" type="button">🔊 聽早報</button>
       </div>
       <div class="morning-brief-body" id="briefBody">
         ${brief.title ? `<strong class="morning-brief-title">${esc(brief.title)}</strong>` : ""}
@@ -1345,103 +1303,7 @@
       const nowCollapsed = host.classList.toggle("collapsed");
       storageSet(BRIEF_COLLAPSE_KEY, nowCollapsed ? "1" : "0");
       $("briefToggle")?.setAttribute("aria-expanded", nowCollapsed ? "false" : "true");
-      // 摺埋時仲讀緊就停埋把聲，唔係會有把聲喺度但見唔到停止掣。
-      if (nowCollapsed) stopBriefTts();
     });
-    $("briefTts")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleBriefTts(brief);
-    });
-  }
-
-  // iOS Safari 靜音之謎（2026-07-25 用戶報告）：舊版將成篇早報（實測 487 字）
-  // 塞落一個 utterance。iOS 對長 utterance 會靜靜哋唔出聲或者讀到一半死，
-  // 桌面 Chrome 就冇事，所以之前一直冇為意。而家斬做細段順序播。
-  const TTS_CHUNK_MAX = 160;
-  let briefChunks = [];
-  let briefSpeaking = false;
-  let briefGeneration = 0;
-
-  function splitForTts(text) {
-    const out = [];
-    let buf = "";
-    // 喺句號類標點斷句，斷唔到（超長句）就硬切，總之唔好超過上限。
-    for (const piece of String(text).split(/(?<=[。！？；\n])/)) {
-      for (let rest = piece; rest.length; ) {
-        const take = rest.slice(0, TTS_CHUNK_MAX);
-        rest = rest.slice(TTS_CHUNK_MAX);
-        if ((buf + take).length > TTS_CHUNK_MAX && buf) { out.push(buf); buf = ""; }
-        buf += take;
-      }
-    }
-    if (buf.trim()) out.push(buf);
-    return out.filter((s) => s.trim());
-  }
-
-  function pickChineseVoice() {
-    // iOS 唔會因為 lang="zh-HK" 就自動揀到粵語聲；voice 留空有機會完全唔出聲。
-    // 明確揀一把，粵語優先，跟住台灣／普通話，最後任何中文。
-    const voices = window.speechSynthesis.getVoices() || [];
-    const byLang = (re) => voices.find((v) => re.test(v.lang || "") || re.test(v.name || ""));
-    return byLang(/zh[-_]HK|Cantonese|粵/i)
-        || byLang(/zh[-_]TW/i)
-        || byLang(/zh[-_]CN/i)
-        || byLang(/^zh/i)
-        || null;
-  }
-
-  function resetBriefTtsBtn() {
-    const btn = $("briefTts");
-    btn?.classList.remove("active");
-    if (btn) btn.textContent = "🔊 聽早報";
-  }
-
-  function stopBriefTts() {
-    briefGeneration++;
-    briefChunks = [];
-    briefSpeaking = false;
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    resetBriefTtsBtn();
-  }
-
-  function speakNextChunk(voice, token = briefGeneration) {
-    if (token !== briefGeneration || !briefSpeaking) return;
-    if (!briefChunks.length) { stopBriefTts(); return; }
-    const utterance = new SpeechSynthesisUtterance(briefChunks.shift());
-    if (voice) utterance.voice = voice;
-    utterance.lang = voice?.lang || "zh-HK";
-    utterance.rate = 1.05;
-    utterance.onend = () => { if (briefSpeaking && token === briefGeneration) speakNextChunk(voice, token); };
-    utterance.onerror = () => {
-      if (token !== briefGeneration) return;
-      stopBriefTts();
-      const btn = $("briefTts");
-      if (btn) btn.textContent = "朗讀失敗，請再試";
-    };
-    window.speechSynthesis.speak(utterance);
-  }
-
-  function toggleBriefTts(brief) {
-    if (!("speechSynthesis" in window) || !window.SpeechSynthesisUtterance) {
-      const btn = $("briefTts");
-      if (btn) { btn.disabled = true; btn.textContent = "呢個瀏覽器未支援朗讀"; }
-      return;
-    }
-    if (briefSpeaking || window.speechSynthesis.speaking) { stopBriefTts(); return; }
-
-    const text = [brief.title, brief.text, ...(brief.highlights || []).map((h) => h.point)]
-      .filter(Boolean).join("。");
-    briefChunks = splitForTts(text);
-    if (!briefChunks.length) return;
-    briefSpeaking = true;
-
-    // 一定要喺呢個 click handler 之內同步 call speak()，否則 iOS 當唔係
-    // user gesture、直接唔出聲。所以就算 getVoices() 仲係空都照播（用系統
-    // 預設聲），唔可以等 voiceschanged。
-    speakNextChunk(pickChineseVoice());
-    const btn = $("briefTts");
-    btn?.classList.add("active");
-    if (btn) btn.textContent = "⏹ 停止";
   }
 
   async function loadMorningBrief() {
@@ -1513,47 +1375,6 @@
         const label = d.length >= 3 ? `${Number(d[1])}/${Number(d[2])}` : esc(e.date);
         return `<div class="timeline-item"><span class="date">${label}</span><span>${esc(e.event)}</span></div>`;
       }).join("")}`).join("");
-  }
-
-  const MOOD_META = {
-    negative: { label: "負面", cls: "negative" },
-    neutral:  { label: "中性", cls: "neutral" },
-    positive: { label: "正面", cls: "positive" },
-  };
-
-  function renderMood(list) {
-    const block = $("moodBlock");
-    const host = $("moodBar");
-    if (!block || !host) return;
-    // 每篇文都有 sentiment，但 2026-07-25 review 前全站淨係喺文章頁打一行
-    // 「情緒: negative」——首頁完全冇用（CLAUDE.md Phase 4 聲稱有「情緒概覽」，
-    // 其實從來冇做）。呢格係少數一眼睇得出「AI 幫我讀完晒全部文」嘅呈現。
-    const pool = list && list.length ? list : state.articles;
-    const counts = { negative: 0, neutral: 0, positive: 0 };
-    for (const a of pool) {
-      // 未分析嘅文 build 會補個預設「neutral」——唔可以當係 AI 判斷，
-      // 否則 AI 停咗嗰陣條 bar 會顯示 100% 中性（2026-12-11 review）。
-      if (a && a.analysis_status && a.analysis_status !== "available") continue;
-      const s = a && a.sentiment;
-      if (s in counts) counts[s] += 1;
-    }
-    const total = counts.negative + counts.neutral + counts.positive;
-    if (!total) { block.hidden = true; return; }
-    block.hidden = false;
-    $("moodCount").textContent = `${total} 篇`;
-    const order = ["negative", "neutral", "positive"];
-    const bar = order.map((k) => {
-      const pct = (counts[k] / total) * 100;
-      return pct > 0 ? `<span class="mood-seg-${k}" style="width:${pct.toFixed(1)}%"></span>` : "";
-    }).join("");
-    const legend = order.map((k) => {
-      const pct = Math.round((counts[k] / total) * 100);
-      const active = state.sentiment === k ? " active" : "";
-      return `<button class="mood-chip${active}" data-sentiment="${k}" type="button">
-        <span class="mood-dot mood-seg-${k}"></span>${MOOD_META[k].label} ${pct}%
-      </button>`;
-    }).join("");
-    host.innerHTML = `<div class="mood-bar">${bar}</div><div class="mood-legend">${legend}</div>`;
   }
 
   function renderUpcoming(data) {
@@ -1714,7 +1535,6 @@
         state.sources = snapshot.sources;
         state.topics = snapshot.trending_topics || [];
         state.fuse = null;
-        keySentenceRecords = new Map(); keySentenceReady = false; keySentenceFailed = false;
         $('sideUpdated').textContent = snapshot.updated || '';
         $('aiUpdated').textContent = snapshot.updated || '';
         renderAll();
@@ -1740,68 +1560,6 @@
     window.rssSnapshotUpdates = updateController;
   }
 
-  let keySentenceRecords = new Map(), keySentenceReady = false, keySentenceFailed = false, keySentenceRequest = null;
-  function keySentencePoints(article) {
-    const record = keySentenceRecords.get(article.id);
-    if (!record || record.title !== article.title || record.source !== (article.metadata_source || article.source) || record.date !== article.date ||
-        (article.content_hash && record.content_hash !== article.content_hash) ||
-        !record.content_hash || record.key_sentences_content_hash !== record.content_hash || !Array.isArray(record.key_sentences)) return [];
-    return [...new Set(record.key_sentences.filter(text => typeof text === 'string' && text.trim()).map(text => text.trim()))];
-  }
-  function loadKeySentences() {
-    if (keySentenceRequest || keySentenceReady || keySentenceFailed) return;
-    $('keySentenceRetry').hidden = true;
-    summaryPlayer?.setNotice('正在讀取已有關鍵句…');
-    // The slim homepage index intentionally omits this field. Read the existing
-    // metadata once on demand; never generate AI or fetch per-article bodies.
-    keySentenceRequest = (async () => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15000);
-      try {
-        const response = await fetch('data/articles.json', { cache: 'no-cache', signal: controller.signal });
-        if (!response.ok) throw new Error('metadata unavailable');
-        const payload = await response.json();
-        if (!payload || !Array.isArray(payload.articles)) throw new Error('invalid metadata');
-        keySentenceRecords = new Map(payload.articles.filter(row => row && typeof row.id === 'string').map(row => [row.id, row]));
-        keySentenceReady = true;
-        summaryPlayer?.setNotice('');
-        renderAll();
-      } catch (_) {
-        keySentenceFailed = true;
-        summaryPlayer?.setNotice('關鍵句資料讀取失敗，請重試；未使用 AI 摘要代替');
-        $('keySentenceRetry').hidden = false;
-      } finally { clearTimeout(timer); keySentenceRequest = null; }
-    })();
-  }
-  const summaryPlayer = $("summaryPlayer") && window.RssSummaryPlayer?.create($("summaryPlayer"), {
-    points: keySentencePoints, timeLabel,
-    pointLink: (article, text) => {
-      const record = keySentenceRecords.get(article.id);
-      const quote = window.RssSourceEvidence?.keySupport(record, text);
-      return quote ? window.RssSourceEvidence.href(record, quote, 'key') : null;
-    },
-  });
-  function syncDesktopView(list) {
-    const playing = !isMobile() && state.desktopView === 'player';
-    document.body.classList.toggle('summary-mode', playing);
-    if ($('summaryPlayer')) $('summaryPlayer').hidden = !playing;
-    if (playing) {
-      if (keySentenceReady) summaryPlayer?.setArticles(Array.isArray(list) ? list : filteredArticles());
-      else loadKeySentences();
-      $('feedTitle').textContent = '關鍵句播放';
-      $('search').placeholder = '搜尋標題、摘要、來源、標籤';
-    } else if ($('feedTitle')?.textContent === '關鍵句播放') {
-      renderFeed(filteredArticles());
-      $('search').placeholder = '搜尋標題、摘要、來源、標籤';
-    }
-    document.querySelectorAll('#desktopViewTabs [data-desktop-view]').forEach(button => {
-      const selected = button.dataset.desktopView === state.desktopView;
-      button.setAttribute('aria-selected', String(selected));
-      button.tabIndex = selected ? 0 : -1;
-    });
-    summaryPlayer?.setActive(playing && keySentenceReady);
-  }
-  window.matchMedia?.('(max-width: 900px)')?.addEventListener?.('change', () => syncDesktopView());
   load().catch((err) => {
     state.loadFailed = true;
     $("leadStory").innerHTML = `<div class="lead-copy"><h1>載入失敗</h1><p class="summary">${esc(err.message)}</p></div>`;
