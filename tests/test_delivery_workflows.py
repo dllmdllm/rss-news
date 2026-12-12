@@ -90,3 +90,54 @@ def test_guardian_allows_the_hourly_night_schedule(tmp_path, now, last_commit, e
     state = _guardian(tmp_path, stale=expected == 'stale', response='{"id":"mock-message"}',
                       now=now, last_commit=last_commit)
     assert state['status'] == expected
+
+
+def _site_step():
+    workflow = (ROOT / '.github/workflows/update.yml').read_text(encoding='utf-8')
+    step = workflow.split('      - name: Publish site branch\n', 1)[1].split('\n      - name:', 1)[0]
+    script = step.split('        run: |\n', 1)[1]
+    return '\n'.join(line[10:] for line in script.splitlines())
+
+
+def _git(cwd, *args):
+    return subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX shell')
+def test_site_branch_is_one_parentless_snapshot_replaced_each_build(tmp_path):
+    remote, work = tmp_path / 'remote.git', tmp_path / 'work'
+    _git(tmp_path, 'init', '--bare', '-q', str(remote))
+    _git(tmp_path, 'init', '-q', '-b', 'main', str(work))
+    for name, text in (('docs/index.html', '<p>site</p>'), ('docs/data/articles.json', '{}'),
+                       ('config/watch_keywords.txt', 'k'), ('src/build.py', 'code')):
+        (work / name).parent.mkdir(parents=True, exist_ok=True)
+        (work / name).write_text(text, encoding='utf-8')
+    _git(work, 'add', '.')
+    _git(work, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'one')
+    _git(work, 'remote', 'add', 'origin', str(remote))
+    script = _site_step()
+    for build in (1, 2):
+        if build == 2:
+            (work / 'docs/data/articles.json').write_text('{"n": 2}', encoding='utf-8')
+            _git(work, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'two')
+        revision = _git(work, 'rev-parse', 'HEAD')
+        result = subprocess.run(['bash', '-c', script], cwd=work, capture_output=True, text=True,
+                                env=dict(os.environ, REVISION=revision))
+        assert result.returncode == 0 and '::warning::' not in result.stdout, result.stdout + result.stderr
+        site = _git(remote, 'rev-parse', 'refs/heads/site')
+        assert _git(remote, 'rev-list', '--count', site) == '1', 'site must stay a single parentless commit'
+        assert _git(remote, 'ls-tree', '--name-only', site) == 'config\ndocs'
+        assert _git(remote, 'rev-parse', f'{site}:docs') == _git(work, 'rev-parse', f'{revision}:docs')
+    assert _git(remote, 'show', f'{site}:docs/data/articles.json') == '{"n": 2}'
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX shell')
+def test_site_branch_failure_only_warns(tmp_path):
+    work = tmp_path / 'work'
+    _git(tmp_path, 'init', '-q', '-b', 'main', str(work))
+    (work / 'README').write_text('x', encoding='utf-8')
+    _git(work, 'add', '.')
+    _git(work, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'no docs')
+    result = subprocess.run(['bash', '-c', _site_step()], cwd=work, capture_output=True, text=True,
+                            env=dict(os.environ, REVISION=_git(work, 'rev-parse', 'HEAD')))
+    assert result.returncode == 0 and '::warning::site branch: no docs tree' in result.stdout

@@ -280,6 +280,33 @@ jobs:
           echo "push failed after 3 attempts — see output above"
           exit 1
 
+      - name: Publish site branch
+        # Review 2026-12-11, part 2 (repo is 6.1 GB because every build commits
+        # generated data to main): push the published tree (docs/ + config/)
+        # as ONE parentless commit to `site`, replaced on every build, so Pages
+        # can serve from a branch whose history never grows. Main is untouched
+        # until Pages has moved to `site`; until then this branch is a dry run,
+        # so a failure here only warns and never fails the build.
+        if: success() && steps.publication.outputs.revision != ''
+        env:
+          REVISION: ${{ steps.publication.outputs.revision }}
+        run: |
+          set +e
+          selected_checkout=$(pwd -P) || exit 0
+          git() { command git -c safe.directory= -c "safe.directory=$selected_checkout" "$@"; }
+          warn() { echo "::warning::site branch: $1 (main publication unaffected)"; exit 0; }
+          docs_tree=$(git rev-parse --verify "$REVISION^{commit}:docs") || warn "no docs tree"
+          config_tree=$(git rev-parse --verify "$REVISION^{commit}:config") || warn "no config tree"
+          # mktree needs entries sorted by name: config < docs.
+          root=$(printf '040000 tree %s\tconfig\n040000 tree %s\tdocs\n' "$config_tree" "$docs_tree" | git mktree) || warn "mktree failed"
+          commit=$(git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" \
+            commit-tree "$root" -m "site: snapshot of $REVISION") || warn "commit-tree failed"
+          if git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push --force origin "$commit:refs/heads/site"; then
+            echo "site branch -> $commit (snapshot of $REVISION)"
+          else
+            warn "push failed"
+          fi
+
       - name: Verify public Pages publication
         # Poll public bytes only. A CDN/deployment delay never repeats paid
         # analysis, dispatches another job or rolls back production.
