@@ -43,6 +43,9 @@ _FAQ_LINK = "utm_source=faq"
 # body kept only its lead). Matched before and after the HK conversion.
 _CNBETA_WIDGET_FIRST = re.compile(r"^最新(?:資訊|资讯)$")
 _CNBETA_WIDGET_NEXT = re.compile(r"^(?:編輯精選|编辑精选)$")
+# Between the two widget headings there is at most a loading placeholder
+# (「加载中...」); real article text there means it is not the sidebar.
+_CNBETA_WIDGET_GAP_CHARS = 20
 
 
 def _text(node) -> str:
@@ -110,11 +113,24 @@ def _hk01(root: Tag) -> bool:
     return False
 
 
+def _sibling_gap_text(start: Tag, end: Tag) -> str | None:
+    """Text between two sibling elements, without whitespace; None if not siblings."""
+    parts = []
+    for sibling in start.next_siblings:
+        if sibling is end:
+            return re.sub(r"\s+", "", "".join(parts))
+        parts.append(sibling.get_text() if isinstance(sibling, Tag) else str(sibling))
+    return None
+
+
 def _cnbeta_widget_start(root: Tag) -> Tag | None:
-    """The 最新资讯 heading, only when the next heading is 编辑精选."""
+    """The 最新资讯 heading, only when 编辑精选 follows with no real text between."""
     headings = root.find_all(["h1", "h2", "h3", "h4", "h5", "h6"])
     for heading, following in zip(headings, headings[1:]):
-        if _CNBETA_WIDGET_FIRST.fullmatch(_text(heading)) and _CNBETA_WIDGET_NEXT.fullmatch(_text(following)):
+        if not (_CNBETA_WIDGET_FIRST.fullmatch(_text(heading)) and _CNBETA_WIDGET_NEXT.fullmatch(_text(following))):
+            continue
+        gap = _sibling_gap_text(heading, following)
+        if gap is not None and len(gap) <= _CNBETA_WIDGET_GAP_CHARS:
             return heading
     return None
 

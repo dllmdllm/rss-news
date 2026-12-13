@@ -207,3 +207,32 @@ def test_stored_cnbeta_sidebar_body_is_never_restored_as_verified_full_text(tmp_
     article = _stored_cnbeta(tmp_path, monkeypatch)
     previous = dict(article)
     assert build._verified_prior_body(dict(article, content=None), previous) is None
+
+
+def test_cnbeta_loading_placeholder_between_the_widget_headings_still_matches():
+    # The sidebar can render 「加载中...」 under a widget heading before the next one.
+    body = '<p>导语。</p><h2>最新资讯</h2><p>加载中...</p><h2>编辑精选</h2><p>加载中...</p><h3>Top 10</h3>'
+    result, changed = clean(body, 'cnBeta')
+    assert changed and text_of(result) == '导语。'
+
+
+def test_cnbeta_real_text_between_the_headings_is_kept():
+    # Audit 2026-12-13: the match used to skip any paragraphs between the headings.
+    body = ('<p>導言。</p><h2>最新資訊</h2><p>呢段係文章自己寫嘅最新資訊內容，明顯超過二十個字嘅正文段落。</p>'
+            '<h2>編輯精選</h2><p>文章自己嘅編輯精選段落。</p>')
+    assert clean(body, 'cnBeta') == (body, False)
+
+
+def test_cleaned_cnbeta_body_with_nothing_left_is_failed_like_the_scraper(tmp_path, monkeypatch):
+    # Audit 2026-12-13: a minimal (title/link only) result must not be labelled partial.
+    import json
+    monkeypatch.setattr(build, 'CONTENT_DIR', tmp_path)
+    body = CNBETA_WIDGETS
+    digest = hashlib.sha256(body.encode()).hexdigest()
+    article = {'id': 'cnb0', 'source': 'cnBeta', 'url': 'https://www.cnbeta.com.tw/articles/tech/1.htm',
+               'title': '只有側欄', 'content': body, 'content_hash': digest, 'body_status': 'available',
+               'content_quality': {'fallback': 'none', 'origin': 'article-html', 'completeness': 'extracted'}}
+    build._finalize_article_body(article)
+    assert '最新資訊' not in article['content'] and 'Top 10' not in article['content']
+    assert article['content_quality']['fallback'] == 'minimal'
+    assert article['body_status'] == 'failed' and build._needs_body(article)
