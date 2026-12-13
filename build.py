@@ -837,7 +837,9 @@ def _finalize_article_body(a):
                 a['content_quality'][key] = previous_quality[key]
         if page_widgets:
             a['content_quality']['completeness'] = 'unverified'
-            a['body_status'] = 'partial'
+            # Same rule as scrape._fallback_body_status: nothing left but the
+            # title/link (minimal) is a failed body, a surviving lead is partial.
+            a['body_status'] = 'failed' if fallback == 'minimal' else 'partial'
     if a['content'] != original or not a.get('content_hash'):
         # Rebind only an intentional transform of the checked original bytes.
         # Keep literal support only when it still verifies against this body;
