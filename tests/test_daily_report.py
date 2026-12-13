@@ -106,4 +106,4 @@ def test_heartbeat_sends_the_report_and_keeps_the_plain_fallback():
     heartbeat = source.split("- name: Daily heartbeat", 1)[1].split("- name:", 1)[0]
     assert "python tools/daily_report.py docs --topic \"$NTFY_TOPIC\"" in heartbeat
     assert "OK rss-news heartbeat" in heartbeat
-    assert heartbeat.index("tools/daily_report.py") < heartbeat.index('response=$(curl -s -X POST "$NTFY_URL"')
+    assert heartbeat.index("tools/daily_report.py") < heartbeat.index('response=$(curl -s --connect-timeout 10 --max-time 30 -X POST "$NTFY_URL"')

@@ -833,6 +833,7 @@
     renderVersionInfo();
     renderSearchStage();
     renderForYou();
+    syncEntityActive();
     // Defer until layout settles, otherwise offsetHeight reads stale numbers.
     requestAnimationFrame(fillCategoriesToMatchBrief);
   }
@@ -1504,12 +1505,23 @@
       const key = `${e.type}:${e.name}`;
       const active = state.entity === key ? " active" : "";
       const digest = String(e.digest || e.summary || "").trim();
-      return `<button class="entity-item${active}" data-entity="${esc(key)}" type="button">
+      return `<button class="entity-item${active}" data-entity="${esc(key)}" type="button" aria-pressed="${active ? "true" : "false"}">
         <span class="entity-name">${ENTITY_TYPE_ICON[e.type] || ""} ${esc(e.name)}</span>
         <span class="entity-count">${Number(e.count || 0)} 篇</span>
         ${digest ? `<span class="entity-digest">${esc(digest)}</span>` : ""}
       </button>`;
     }).join("");
+  }
+
+  // The list is only built when entities.json arrives; every later change
+  // of state.entity (a tap here, a topic/category/source tap, a mobile view
+  // switch) must still move the highlight (audit 2026-12-14).
+  function syncEntityActive() {
+    document.querySelectorAll("#entityList button[data-entity]").forEach((button) => {
+      const on = button.dataset.entity === state.entity;
+      button.classList.toggle("active", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
   }
 
   async function loadAiInsights() {

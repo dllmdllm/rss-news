@@ -106,3 +106,34 @@ def test_mobile_category_chip_ends_an_entity_focus(browser, focus_data):
         page.locator('#mobileSubHome [data-time-mode="category"]').click()
         assert '清除焦點' not in _title_and_count(page)[1]
         context.close()
+
+
+@pytest.mark.parametrize('width', [390, 1280])
+def test_entity_highlight_follows_the_focus(browser, focus_data, width):
+    # The list was only built when entities.json arrived, so a tap never
+    # lit the chosen item, and nothing un-lit it either (audit 2026-12-14).
+    with _static_server() as base:
+        context, page = _open(browser, focus_data, width, base)
+        button = page.locator('#entityList button[data-entity]').first
+        lit = lambda: ('active' in (button.get_attribute('class') or '').split(), button.get_attribute('aria-pressed'))
+        assert lit() == (False, 'false')
+        _show_ai_rail(page, width)
+        button.click()
+        assert lit() == (True, 'true')
+        _show_ai_rail(page, width)
+        page.locator('#topicGrid button[data-topic="話題甲"]').click()
+        assert lit() == (False, 'false')        # a topic replaces the focus
+        _show_ai_rail(page, width)
+        button.click()
+        assert lit() == (True, 'true')
+        page.locator('#clearEntity').click()
+        assert lit() == (False, 'false')        # cleared from the feed header
+        _show_ai_rail(page, width)
+        button.click()
+        assert lit() == (True, 'true')
+        if width >= 800:
+            button.click()                      # desktop: second tap on the same item
+        else:
+            _show_ai_rail(page, width)          # mobile: changing view ends the focus
+        assert lit() == (False, 'false')
+        context.close()
