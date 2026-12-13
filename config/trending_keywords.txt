@@ -1,5 +1,4 @@
-# synced 2026-12-14T05:40:55.289505+08:00
-英超
+# synced 2026-12-14T06:02:54.091168+08:00
 real madrid
 曼聯
 palace vs man utd
@@ -9,3 +8,4 @@ coventry vs aston villa
 德甲
 意甲
 科芬特裏城對阿斯頓維拉
+流星雨
