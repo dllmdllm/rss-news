@@ -63,9 +63,18 @@ MAX_TRENDING_ALERTS_PER_RUN = 1
 # this run's dedup progress (2026-07-21 audit finding).
 MAIN_TIMEOUT = 150
 
+# A broken run (all watched sources failed, an alert could not be delivered,
+# or the run timed out) must not end green: nobody reads the logs. But the
+# workflow fires every 5 minutes, so one outage would mean a dozen GitHub
+# failure emails an hour. Same shape as guardian's alerts: red on the
+# healthy->failing transition, then once every FAILURE_REMIND_HOURS.
+FAILURE_REMIND_HOURS = 6
+_FETCH_REPORT = {"attempted": 0, "failed": 0}
+
 
 def _load_state() -> dict:
-    """{"seen": {article_id: seen_at_iso}, "cooldown": {keyword: last_alerted_iso}}.
+    """{"seen": {article_id: seen_at_iso}, "cooldown": {keyword: last_alerted_iso},
+    "health": {"failing_since": iso, "last_red": iso} or {} when healthy}.
     Migrates the old plain-id-list `seen` format (pre-2026-07-21)."""
     if STATE_PATH.exists():
         try:
@@ -79,10 +88,13 @@ def _load_state() -> dict:
             cooldown = data.get("cooldown")
             if not isinstance(cooldown, dict):
                 cooldown = {}
-            return {"seen": seen, "cooldown": cooldown}
+            health = data.get("health")
+            if not isinstance(health, dict):
+                health = {}
+            return {"seen": seen, "cooldown": cooldown, "health": health}
         except Exception as exc:
             print(f"[fast-watch] state load failed: {exc!r}")
-    return {"seen": {}, "cooldown": {}}
+    return {"seen": {}, "cooldown": {}, "health": {}}
 
 
 def _save_state(state: dict):
@@ -94,7 +106,7 @@ def _save_state(state: dict):
         # 淘汰真正最舊嘅 timestamp。
         newest = sorted(seen.items(), key=lambda kv: kv[1], reverse=True)[:SEEN_CAP]
         seen = dict(newest)
-    payload = {"seen": seen, "cooldown": state.get("cooldown") or {}}
+    payload = {"seen": seen, "cooldown": state.get("cooldown") or {}, "health": state.get("health") or {}}
     STATE_PATH.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
 
@@ -190,15 +202,43 @@ async def _fetch_watched(session: aiohttp.ClientSession, cutoff: datetime) -> li
     for feed_info in RSS_FEEDS:
         if feed_info["name"] not in WATCHED_SOURCES:
             continue
+        _FETCH_REPORT["attempted"] += 1
         try:
             batch, error, _not_modified = await _fetch_one(session, feed_info, cutoff, {})
         except Exception as exc:
             print(f"[fast-watch] {feed_info['name']} crashed: {exc!r}")
+            _FETCH_REPORT["failed"] += 1
             continue
         if error:
             print(f"[fast-watch] {feed_info['name']}: {error}")
+            if not batch:
+                _FETCH_REPORT["failed"] += 1
         articles.extend(batch)
     return articles
+
+
+def _parse_iso(value) -> datetime | None:
+    try:
+        parsed = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _failure_exit(health: dict, problems: list[str], now: datetime) -> bool:
+    """Whether this run ends red; updates `health` in place."""
+    if not problems:
+        if health.get("failing_since"):
+            print(f"[fast-watch] recovered (failing since {health['failing_since']})")
+        health.clear()
+        return False
+    health.setdefault("failing_since", now.isoformat())
+    last_red = _parse_iso(health.get("last_red"))
+    if last_red is None or now - last_red >= timedelta(hours=FAILURE_REMIND_HOURS):
+        health["last_red"] = now.isoformat()
+        return True
+    print(f"::warning::fast-watch still failing since {health['failing_since']}: {'; '.join(problems)}")
+    return False
 
 
 def _utc_now() -> datetime:
@@ -214,7 +254,16 @@ async def main() -> None:
         print("[fast-watch] skipped — quiet hours 00:00–07:00 HKT")
         return
     if not NTFY_TOKEN:
-        print("[fast-watch] skipped — no NTFY_TOKEN")
+        # Without the token every alert is silently lost: a config error, so
+        # red — throttled like any other failure, since this fires every 5 min.
+        state = _load_state()
+        health = state["health"]
+        problems = ["NTFY_TOKEN missing — keyword alerts cannot be delivered"]
+        red = _failure_exit(health, problems, _utc_now())
+        _save_state({**state, "health": health})
+        if red:
+            print(f"::error::{problems[0]}")
+            raise SystemExit(1)
         return
     if not WATCH_KEYWORDS and not TRENDING_KEYWORDS:
         print("[fast-watch] skipped — WATCH_KEYWORDS and TRENDING_KEYWORDS both empty")
@@ -235,11 +284,15 @@ async def main() -> None:
     alerted_ids: set[str] = set()
     alerted_keywords: set[str] = set()
     sent = 0
+    problems: list[str] = []
+    _FETCH_REPORT.update(attempted=0, failed=0)
 
     async def _run():
         nonlocal articles, matched, sent
         async with aiohttp.ClientSession(headers=HTTP_HEADERS, connector=public_connector()) as session:
             articles = await _fetch_watched(session, cutoff)
+            if _FETCH_REPORT["attempted"] and _FETCH_REPORT["failed"] == _FETCH_REPORT["attempted"]:
+                problems.append(f"all {_FETCH_REPORT['attempted']} watched sources failed")
             fresh = [a for a in articles
                      if a.get("id") and not any(k in seen for k in _seen_keys(a))]
             matched = [(a, kw) for a in fresh if (kw := _match_keyword(a))]
@@ -281,13 +334,16 @@ async def main() -> None:
                         print(f"[fast-watch] Alerted ({keyword}): {article.get('title', '')[:50]}")
                     else:
                         print(f"[fast-watch] ntfy returned {status}")
+                        problems.append(f"ntfy returned {status}")
                 except Exception as exc:
                     print(f"[fast-watch] Send failed: {exc!r}")
+                    problems.append("ntfy send failed")
 
     try:
         await asyncio.wait_for(_run(), timeout=MAIN_TIMEOUT)
     except (asyncio.TimeoutError, TimeoutError):
         print(f"[fast-watch] timed out after {MAIN_TIMEOUT}s — saving partial progress")
+        problems.append(f"timed out after {MAIN_TIMEOUT}s")
 
     # 唔好將 send 失敗／未過 MAX_ALERTS_PER_RUN cap／仲喺 cooldown 嘅
     # matched article 都計做「已讀」——`seen` 係唯一嘅去重機制，一入咗就
@@ -308,8 +364,14 @@ async def main() -> None:
             seen[key] = now_iso
     for kw in alerted_keywords:
         cooldown[kw] = now_iso
-    _save_state({"seen": seen, "cooldown": cooldown})
+    health = state.get("health") or {}
+    red = _failure_exit(health, problems, now)
+    _save_state({"seen": seen, "cooldown": cooldown, "health": health})
     print(f"[fast-watch] fetched {len(articles)}, {len(matched)} matched, {sent} alerted, {len(seen)} tracked")
+    if red:
+        # State is saved first, so unsent matches stay pending for the next run.
+        print(f"::error::fast-watch failed: {'; '.join(problems)} (unsent alerts kept for retry)")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

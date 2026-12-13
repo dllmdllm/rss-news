@@ -95,9 +95,17 @@ jobs:
           done
 
           # --- 2. staleness of last data commit ---------------------------
+          # Never read an empty or malformed answer as a date: GNU `date -d ""`
+          # is today's midnight, so an API hiccup became a false 斷更 alert
+          # plus a needless dispatch (audit 2026-12-14). Fail red instead and
+          # leave state.json alone; the next half-hourly run tries again.
           last_commit=$(gh api \
             "repos/${GITHUB_REPOSITORY}/commits?path=docs/data/articles.json&per_page=1" \
-            --jq '.[0].commit.committer.date')
+            --jq '.[0].commit.committer.date') || last_commit=""
+          if ! [[ "$last_commit" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+            echo "::error::cannot read the last data commit time (got '${last_commit}'); state left unchanged"
+            exit 1
+          fi
           age_min=$(( (now - $(date -u -d "$last_commit" +%s)) / 60 ))
           echo "last data commit ${last_commit} (${age_min} min ago); previous status: ${last_status}"
 

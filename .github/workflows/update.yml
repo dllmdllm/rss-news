@@ -87,7 +87,7 @@ jobs:
         # AI endpoint (OPENAI_BASE_URL secret, default api.openai.com).
         run: |
           python -c "import aiohttp, feedparser, trafilatura, dotenv, zhconv, cloudscraper, bs4, sentence_transformers; print('imports OK')"
-          python -c "import os, socket; from urllib.parse import urlparse; u = urlparse(os.getenv('OPENAI_BASE_URL', '').strip() or 'https://api.openai.com/v1'); s = socket.create_connection((u.hostname, u.port or 443), timeout=5); s.close(); print('AI endpoint tcp OK:', u.hostname)"
+          python -c "import os, socket; from urllib.parse import urlparse; u = urlparse(os.getenv('OPENAI_BASE_URL', '').strip() or 'https://api.openai.com/v1'); s = socket.create_connection((u.hostname, u.port or (80 if u.scheme == 'http' else 443)), timeout=5); s.close(); print('AI endpoint tcp OK:', u.hostname)"
         env:
           OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
 
@@ -399,7 +399,7 @@ jobs:
           if [ -z "$body" ]; then
             body=$(python -c 'import json, sys; print(json.dumps({"topic": sys.argv[1], "title": "rss-news heartbeat", "message": sys.argv[2], "priority": 3}))' "$NTFY_TOPIC" "OK rss-news heartbeat $today ${ts}Z")
           fi
-          response=$(curl -s -X POST "$NTFY_URL" -H "Authorization: Bearer $NTFY_TOKEN" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
+          response=$(curl -s --connect-timeout 10 --max-time 30 -X POST "$NTFY_URL" -H "Authorization: Bearer $NTFY_TOKEN" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
           if printf '%s' "$response" | python -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("id") else 1)' 2>/dev/null; then
             printf '%s\n' "$today" > "$heartbeat_file"
             echo "heartbeat sent"
@@ -423,10 +423,14 @@ jobs:
           # just the first).
           #
           # macOS port (2026-11-09): bash + curl instead of PowerShell;
-          # state files live in ~/rss-news-state/ (see heartbeat step). The
-          # cross mark below is a literal - bash reads the runner's UTF-8
-          # step scripts natively; the PowerShell 5.1 ANSI misreading that
-          # forced a [char]0x274C workaround on Windows does not exist here.
+          # state files live in ~/rss-news-state/ (see heartbeat step).
+          #
+          # No Python in this step (audit 2026-12-14): a run can fail before
+          # "Pin Python interpreter" puts the venv on PATH (a slow checkout,
+          # a broken venv), and launchd's PATH has no `python`, so the alert
+          # itself used to die silently exactly when it mattered. The JSON is
+          # written out by printf: \\u274c is the cross mark, \\n a newline,
+          # and every value spliced in is digits or [A-Za-z0-9._/-] only.
           state_dir="$HOME/rss-news-state"
           mkdir -p "$state_dir"
           status_file="$state_dir/rss_news_build_status.txt"
@@ -444,13 +448,17 @@ jobs:
           fi
           printf 'failure\n' > "$status_file.pending"
           run_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          text=$(printf '\u274c rss-news build failed\nrun #%s on %s\n%s' "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME" "$run_url")
-          body=$(python -c 'import json, sys; print(json.dumps({"topic": sys.argv[1], "title": "rss-news build failed", "message": sys.argv[2], "priority": 4}))' "$NTFY_TOPIC" "$text")
-          response=$(curl -s -X POST "$NTFY_URL" -H "Authorization: Bearer $NTFY_TOKEN" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
-          if printf '%s' "$response" | python -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("id") else 1)' 2>/dev/null; then
-            printf 'failure\n' > "$status_file"
-            rm -f "$status_file.pending"
-            echo "ntfy notify sent"
-          else
-            echo "ntfy notify failed: $response"
-          fi
+          ref=$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._/-' '_')
+          body=$(printf '{"topic":"%s","title":"rss-news build failed","message":"\\u274c rss-news build failed\\nrun #%s on %s\\n%s","priority":4}' "$NTFY_TOPIC" "$GITHUB_RUN_NUMBER" "$ref" "$run_url")
+          response=$(curl -s --connect-timeout 10 --max-time 30 -X POST "$NTFY_URL" -H "Authorization: Bearer $NTFY_TOKEN" -H 'Content-Type: application/json; charset=utf-8' -d "$body") || response=""
+          # ntfy acknowledges with the stored message, which carries an "id".
+          case "$response" in
+            *'"id":"'*)
+              printf 'failure\n' > "$status_file"
+              rm -f "$status_file.pending"
+              echo "ntfy notify sent"
+              ;;
+            *)
+              echo "ntfy notify failed: $response"
+              ;;
+          esac

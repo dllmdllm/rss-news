@@ -58,7 +58,9 @@ flowchart LR
   Expected hashes use canonical commit bytes, with line-ending conversion
   disabled for the archive invocation only; runner Git settings remain intact.
 - Write an Actions summary and a per-run verification artifact retained for three
-  days. A daily success heartbeat follows verification. Existing transition-only
+  days. A daily success heartbeat runs after verification; verification is
+  warn-only (since 2026-11-09), so the heartbeat is not proof of a verified
+  revision. Existing transition-only
   failure notification and guardian reminders retain their existing recipients.
   The verifier itself never sends messages or repeats paid work.
 

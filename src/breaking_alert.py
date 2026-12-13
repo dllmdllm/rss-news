@@ -192,6 +192,7 @@ async def send_breaking_alerts(articles: list) -> None:
 
     alerted  = state.get("alerted") or {}
     new_ones = [b for b in breaking if b["cid"] not in alerted]
+    sent = 0
 
     if new_ones:
         async with aiohttp.ClientSession() as session:
@@ -202,6 +203,7 @@ async def send_breaking_alerts(articles: list) -> None:
                                                priority=5)
                     if 200 <= status < 300:
                         alerted[b["cid"]] = b["date"]
+                        sent += 1
                         print(f"[breaking] Alerted: {b['headline'][:50]}")
                     else:
                         print(f"[breaking] ntfy returned {status}")
@@ -213,4 +215,9 @@ async def send_breaking_alerts(articles: list) -> None:
     alerted    = {cid: ts for cid, ts in alerted.items() if ts > cutoff_str}
     state["alerted"] = alerted
     _save_state(state)
-    print(f"[breaking] {len(new_ones)} new alerts sent, {len(alerted)} tracked")
+    # Report what ntfy accepted, not what was tried: failed sends stay
+    # untracked and are retried next build (audit 2026-12-14).
+    failed = len(new_ones) - sent
+    print(f"[breaking] {sent} new alerts sent"
+          + (f", {failed} failed (retry next build)" if failed else "")
+          + f", {len(alerted)} tracked")

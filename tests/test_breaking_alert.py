@@ -156,3 +156,23 @@ def test_ntfy_http_success_requires_message_acknowledgement():
     import pytest
     with pytest.raises(RuntimeError, match='acknowledge'):
         asyncio.run(_send_ntfy(Session(), 'message'))
+
+
+def test_log_counts_only_alerts_ntfy_accepted(monkeypatch, tmp_path, capsys):
+    # The summary line used to report every attempt as sent (audit 2026-12-14).
+    monkeypatch.setattr(breaking_alert, "STATE_PATH", tmp_path / "breaking.json")
+    monkeypatch.setattr(breaking_alert, "NTFY_TOKEN", "token")
+    now = "2099-01-01T00:00:00+00:00"
+    clusters = [{"cid": c, "date": now, "headline": f"突發 {c}", "thumbnail": ""} for c in ("c1", "c2")]
+    monkeypatch.setattr(breaking_alert, "detect_breaking_clusters", lambda articles: clusters)
+    monkeypatch.setattr(breaking_alert, "_format_alert_text", lambda b: b["headline"])
+    statuses = iter([200, 503])
+
+    async def send(session, text, photo_url="", priority=3):
+        return next(statuses)
+    monkeypatch.setattr(breaking_alert, "_send_ntfy", send)
+
+    asyncio.run(breaking_alert.send_breaking_alerts([]))
+    line = [l for l in capsys.readouterr().out.splitlines() if "new alerts sent" in l][0]
+    assert line.startswith("[breaking] 1 new alerts sent, 1 failed (retry next build)"), line
+    assert set(breaking_alert._load_state()["alerted"]) == {"c1"}

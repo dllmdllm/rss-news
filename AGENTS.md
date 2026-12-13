@@ -214,7 +214,8 @@ GitHub Actions（`.github/workflows/update.yml`）定時執行 `build.py`：
   index 先吻合，再檢查核心 reader assets、metadata 及最多 5 個正文樣本。
   最多 12 次 / 90 秒 polling（Git 讀取共享40秒、每指令最多20秒）；HTTP denial / TLS /
   私有 redirect 即停，未吻合報 unverified。verification 唔重跑 paid build、
-  dispatch 或 rollback；每 run report 保留 3 日，heartbeat 只喺驗證過先發。
+  dispatch 或 rollback；每 run report 保留 3 日。驗證 2026-11-09 起係 warn-only
+  （CDN 慢唔當 build 失敗），未吻合都照發 heartbeat／每日報告——heartbeat 唔係「已驗證」嘅證據。
   完整例行 loop 同恢復界線見 [OPERATIONS-LOOP.md](OPERATIONS-LOOP.md)。
 - 發布核對只對自家 `data/articles.json`／`data/articles_index.json` 容許每檔32MiB，
   整批選定檔案64MiB。Git先查大小，HTTP按該commit預期長度逐段SHA256；gzip／deflate
@@ -227,7 +228,10 @@ GitHub Actions（`.github/workflows/update.yml`）定時執行 `build.py`：
   24 小時冇新文／`fetch_status: failed`）。整唔到報告就照發舊式
   heartbeat。原因：成日「build 綠燈、內容壞咗」冇人知（MiniMax 37 日、Engadget 一個月）。
   失敗 run 發 ntfy 通知（**只喺由綠轉紅嗰下發一次**，連炒唔會洗版；持續斷更嘅提醒由
-  guardian 負責）
+  guardian 負責）。⚠️ 呢個 step **唔可以用 Python**：job 可以喺「Pin Python interpreter」
+  之前死（checkout 慢、venv 壞），launchd 個 PATH 冇 `python`，之前通知本身會靜靜哋死。
+  JSON 用 printf 砌，`test_failure_alert_goes_out_without_python` 喺 python 會即死嘅 PATH 跑真 script
+- Workflow 入面每個 `curl` 都要有 `--max-time`（`test_every_workflow_curl_has_a_time_limit`）
 
 ### Guardian（`.github/workflows/guardian.yml`）
 
@@ -236,7 +240,9 @@ GitHub Actions（`.github/workflows/update.yml`）定時執行 `build.py`：
    （job timeout 25 分鐘係 runner worker 自己執行，worker hang 咗冇人執法——
    2026-06-08 一個 run 卡 6h41m，後面 58 個 run 喺 queue 互相取代 14 小時）
 2. **斷更偵測**：最新 data commit（`docs/data/articles.json`）超過 75 分鐘
-   → 自動補 dispatch update.yml（兼治 GitHub cron 漏拍同 wedge 善後）
+   → 自動補 dispatch update.yml（兼治 GitHub cron 漏拍同 wedge 善後）。
+   ⚠️ 讀唔到 commit 時間（空、`null`、格式唔啱）即 `::error::` 紅，唔郁 state、
+   唔 dispatch、唔發斷更：GNU `date -d ""` 係今日零晨，API 一出事就變假斷更
 3. **告警去重**：由新鮮轉 stale 嗰下 ntfy 嗌一次（持續 stale 每 6 小時提一次），
    恢復時發 🟢。State 經 Actions cache（`guardian-state-*` key）傳遞
 
@@ -273,7 +279,7 @@ Ubuntu。「網站冇 update」十居其九係 runner 層出事，唔係 build.p
 - **Hook：`hooks/run-related-test.py`**（PostToolUse）— 改完 source / frontend 即時跑對應 pytest（`src/<x>.py` → `tests/test_<x>.py`；`docs/js/*` / `docs/sw.js` / `docs/*.html` → `tests/test_frontend.py`；`build.py` → `tests/test_build.py`），90s timeout，失敗 surface 返畀 Claude 即時 fix
 - **Skill：`skills/project-conventions/SKILL.md`** — 指返落面「設計決定」一節（唔再複製內容，見下面 ✅ 註）
 - **Skill：`skills/add-feed-source/SKILL.md`**（user-invocable `/add-feed-source`）— 加新 RSS / 新聞源嘅 workflow：分類、parser 選型、feeds.py entry、smoke test、CLAUDE.md 同步
-- **Skill：`skills/diagnose-feed/SKILL.md`**（user-invocable `/diagnose-feed`）— 單一 feed triage：跑 `diagnose.py <name-pattern>`，stage 化打印 fetch → scrape → preview（可選 `--analyse`），唔使等 15 min GH Actions cycle 就 pinpoint 邊個 stage 壞咗
+- **Skill：`skills/diagnose-feed/SKILL.md`**（user-invocable `/diagnose-feed`）— 單一 feed triage：跑 `diagnose.py <name-pattern>`，stage 化打印 fetch → scrape → preview（可選 `--analyse`）。⚠️ `diagnose.py` **唔喺 repo**（git history 都冇，2026-12-14 審計），呢個 skill 要先補返個 script 先用得
 - **Skill：`skills/release-frontend/SKILL.md`**（user-invocable `/release-frontend`）— 前端 release checklist：verify SW cache bump → `pytest tests/test_frontend.py` → vendor `?v=` token → conventional commit → push（注意 `update.yml` push event path filter 唔包 `docs/**`，前端 push 唔會自動 trigger workflow，要等下一個排程（30 分鐘／夜晚 1 小時）或手動 dispatch）
 - **Subagent：`agents/async-timeout-reviewer.md`** — review 任何 timeout 改動（`asyncio.wait_for` / cloudscraper fallback / GH Actions `timeout-minutes`），確保三層 nested timeout 唔會錯位
 - **Subagent：`agents/feed-parser-reviewer.md`** — review `src/scrape.py` 嘅 per-site parser 改動（`_build_hk01_content` / `_build_tvb_content` / `_NOWSNEWS_JUNK_RE` / `_add_featured_image` / cloudscraper fallback），catch silent regression（parser 返空 → fallback trafilatura → SEO preview only）
@@ -690,6 +696,10 @@ timeout 20 秒（慢速流動網絡）。
 得一條 ntfy 通道：`fast_watch.py`，獨立 `fast-watch.yml`（ubuntu，5 分鐘，
 00:00-07:00 HKT 除外），淨查星島頭條/am730/TVB新聞嘅標題，唔 scrape 唔叫 AI。
 **刻意唔碰 `docs/data`、唔 git push**（避免同主 build 撞）。
+**壞咗要紅**（2026-12-14 審計）：三個 source 全部抓唔到、ntfy 送唔到、逾時、冇
+`NTFY_TOKEN` 都 exit 1，但一定 save 完 state 先 exit（未送嘅 alert 留返下輪再試）。
+5 分鐘一次，所以節流：由好轉壞嗰下紅一次，之後每 `FAILURE_REMIND_HOURS`（6h）
+先再紅，中間只出 `::warning::`；狀態喺 state file 嘅 `health`。
 隨 build 跑嘅慢速通道 2026-07-22 停用、2026-12-12 刪走；`keyword_alert.py` 而家
 淨係 parse 清單同做 vault sync。
 

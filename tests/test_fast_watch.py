@@ -155,14 +155,14 @@ def test_state_roundtrip(tmp_path, monkeypatch):
 
 def test_load_state_missing_file_returns_empty(tmp_path, monkeypatch):
     monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "missing.json")
-    assert FW._load_state() == {"seen": {}, "cooldown": {}}
+    assert FW._load_state() == {"seen": {}, "cooldown": {}, "health": {}}
 
 
 def test_load_state_corrupt_file_returns_empty(tmp_path, monkeypatch):
     state_path = tmp_path / "state.json"
     state_path.write_text("not json", encoding="utf-8")
     monkeypatch.setattr(FW, "STATE_PATH", state_path)
-    assert FW._load_state() == {"seen": {}, "cooldown": {}}
+    assert FW._load_state() == {"seen": {}, "cooldown": {}, "health": {}}
 
 
 def test_load_state_migrates_old_plain_list_seen_format(tmp_path, monkeypatch):
@@ -288,17 +288,27 @@ def test_main_caps_trending_alerts_separately_from_curated(monkeypatch, tmp_path
     assert sum("六合彩" in t or "陳嘉信" in t for t in sent) == 1
 
 
-def test_main_skips_without_token(monkeypatch, tmp_path):
+def test_main_without_token_fails_red_and_never_fetches(monkeypatch, tmp_path):
+    # 冇 token 即係每個 alert 都靜靜哋唔見——之前 exit 0 綠燈（審計 2026-12-14）。
     monkeypatch.setattr(FW, "NTFY_TOKEN", "")
     monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["OpenAI"])
     monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "state.json")
+    FW._save_state({"seen": {"old": "2026-09-04T03:00:00+00:00"}, "cooldown": {"OpenAI": "x"}})
 
     async def fail_fetch(*a, **kw):
         raise AssertionError("should not fetch")
     monkeypatch.setattr(FW, "_fetch_watched", fail_fetch)
 
+    with pytest.raises(SystemExit) as exited:
+        asyncio.run(FW.main())
+    assert exited.value.code == 1
+    state = FW._load_state()
+    assert state["seen"] == {"old": "2026-09-04T03:00:00+00:00"}  # dedup state untouched
+    assert state["cooldown"] == {"OpenAI": "x"}
+    assert state["health"]["failing_since"]
+
+    # Five minutes later: still broken, but no second red run (no email storm).
     asyncio.run(FW.main())
-    assert not (tmp_path / "state.json").exists()
 
 
 def test_main_skips_without_keywords(monkeypatch, tmp_path):
@@ -428,11 +438,14 @@ def test_main_saves_partial_progress_on_timeout(monkeypatch, tmp_path):
         return articles
     monkeypatch.setattr(FW, "_fetch_watched", slow_fetch)
 
-    asyncio.run(FW.main())
+    # 逾時要紅（2026-12-14 審計），但一定係 save 完 state 先 exit。
+    with pytest.raises(SystemExit) as exited:
+        asyncio.run(FW.main())
+    assert exited.value.code == 1
 
     seen = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))["seen"]
     # _fetch_watched 本身逾時緊，所以 articles 停留喺空 list——但最緊要係
-    # main() 冇拋 exception，_save_seen 一定有執行（state.json 會存在）。
+    # _save_seen 一定有執行（state.json 會存在）。
     assert (tmp_path / "state.json").exists()
     assert seen == {}
 
@@ -536,7 +549,8 @@ def test_main_does_not_mark_seen_on_failed_send(monkeypatch, tmp_path):
         return 500
     monkeypatch.setattr(FW, "_send_ntfy", failing_send)
 
-    asyncio.run(FW.main())
+    with pytest.raises(SystemExit):
+        asyncio.run(FW.main())
 
     seen = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))["seen"]
     assert "hit1" not in seen
@@ -665,3 +679,78 @@ def test_fetch_crossing_midnight_does_not_send(monkeypatch, tmp_path):
     monkeypatch.setattr(FW, '_send_ntfy', fail_send)
     asyncio.run(FW.main())
     assert 'a1' not in json.loads(FW.STATE_PATH.read_text(encoding="utf-8"))['seen']
+
+
+# --- Failing runs end red, throttled (audit 2026-12-14) --------------------
+
+def _watched_feeds():
+    return [f for f in FW.RSS_FEEDS if f["name"] in FW.WATCHED_SOURCES]
+
+
+def _arm(monkeypatch, tmp_path, *, fetch_one, send=None):
+    monkeypatch.setattr(FW, "NTFY_TOKEN", "token")
+    monkeypatch.setattr(FW, "WATCH_KEYWORDS", ["OpenAI"])
+    monkeypatch.setattr(FW, "STATE_PATH", tmp_path / "state.json")
+    monkeypatch.setattr(FW, "_fetch_one", fetch_one)
+
+    async def ok_send(session, text, photo_url="", priority=3):
+        return 200
+    monkeypatch.setattr(FW, "_send_ntfy", send or ok_send)
+
+
+def test_every_watched_source_failing_ends_red_after_saving_state(monkeypatch, tmp_path):
+    assert len(_watched_feeds()) == 3
+
+    async def down(session, feed_info, cutoff, cache):
+        return [], "HTTP 503", False
+    _arm(monkeypatch, tmp_path, fetch_one=down)
+
+    with pytest.raises(SystemExit) as exited:
+        asyncio.run(FW.main())
+    assert exited.value.code == 1
+    assert FW._load_state()["health"]["failing_since"]
+
+
+def test_one_source_failing_stays_green(monkeypatch, tmp_path):
+    async def partly(session, feed_info, cutoff, cache):
+        if feed_info["name"] == "am730":
+            raise RuntimeError("boom")
+        return [_article(id=feed_info["name"], title="天氣預告", source=feed_info["name"])], None, False
+    _arm(monkeypatch, tmp_path, fetch_one=partly)
+
+    asyncio.run(FW.main())  # no SystemExit
+    assert FW._load_state()["health"] == {}
+
+
+def test_failed_send_recovers_on_the_next_run(monkeypatch, tmp_path):
+    article = _article(id="hit1", title="OpenAI 發布新模型")
+
+    async def one_hit(session, feed_info, cutoff, cache):
+        return ([article] if feed_info["name"] == "am730" else []), None, False
+    statuses = [500]
+
+    async def send(session, text, photo_url="", priority=3):
+        return statuses.pop(0) if statuses else 200
+    _arm(monkeypatch, tmp_path, fetch_one=one_hit, send=send)
+
+    with pytest.raises(SystemExit):
+        asyncio.run(FW.main())
+    assert "hit1" not in FW._load_state()["seen"]
+
+    asyncio.run(FW.main())  # ntfy is back: alert delivered, run green again
+    state = FW._load_state()
+    assert "hit1" in state["seen"]
+    assert state["health"] == {}
+
+
+def test_red_runs_are_throttled_to_transition_and_reminders():
+    health = {}
+    t0 = datetime(2026, 9, 4, 4, tzinfo=timezone.utc)
+    assert FW._failure_exit(health, ["x"], t0) is True            # healthy -> failing
+    assert FW._failure_exit(health, ["x"], t0 + timedelta(minutes=5)) is False
+    assert FW._failure_exit(health, ["x"], t0 + timedelta(hours=5, minutes=55)) is False
+    assert FW._failure_exit(health, ["x"], t0 + timedelta(hours=6)) is True   # reminder
+    assert health["failing_since"] == t0.isoformat()
+    assert FW._failure_exit(health, [], t0 + timedelta(hours=7)) is False     # recovered
+    assert health == {}
+    assert FW._failure_exit(health, ["x"], t0 + timedelta(hours=7, minutes=5)) is True
