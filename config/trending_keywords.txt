@@ -1,4 +1,5 @@
-# synced 2026-12-20T06:40:28.981348+08:00
+# synced 2026-12-20T06:55:20.353987+08:00
+weather hong kong
 barcelona vs real sociedad
 巴塞隆拿對皇家社會
 ac米蘭對科莫
@@ -8,4 +9,3 @@ liverpool vs spurs
 vanessa kirby
 dune
 利物浦對熱刺
-林海峯
