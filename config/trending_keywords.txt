@@ -1,5 +1,6 @@
-# synced 2026-12-27T07:50:12.463043+08:00
+# synced 2026-12-27T08:10:09.620076+08:00
 weather hong kong
+天氣
 生肖
 足球
 mirror
@@ -8,4 +9,3 @@ newcastle vs man city
 紐卡索聯對曼城
 利物浦
 hull vs liverpool
-熱刺
