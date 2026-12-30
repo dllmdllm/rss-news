@@ -1,4 +1,5 @@
-# synced 2026-12-30T20:29:30.539659+08:00
+# synced 2026-12-30T20:49:45.848532+08:00
+cathay pacific
 drone show hong kong
 土瓜灣
 國泰航空
@@ -8,4 +9,3 @@ drone show hong kong
 鋼琴家
 鴻茅藥酒
 飲食
-渣打銀行
