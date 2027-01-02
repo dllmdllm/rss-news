@@ -1,0 +1,40 @@
+/* Centralised category-colour palette.
+   Opt-in selectors:
+     body.cat-<name>            — article view, whole page is one category
+     element[data-cat="<name>"] — lists where each item is a different category
+   Both set the same --cat-rgb custom property; consumers derive colours via
+   rgb(var(--cat-rgb) / var(--cat-*-alpha)). */
+
+:root {
+  --cat-bg-alpha: 0.12;
+  --cat-border-alpha: 0.35;
+  --cat-key-alpha: 0.62;
+}
+body.theme-light {
+  --cat-bg-alpha: 0.08;
+  --cat-border-alpha: 0.28;
+  --cat-key-alpha: 0.48;
+}
+
+/* 呢個 palette 跟 docs/index.html 嘅 --cat-color 值（2026-07-21
+   統一）——之前呢兩個檔各自獨立一套顏色，同一個分類（例如「新聞」）喺
+   categories.css 係紅色，index.html 顯示緊藍色，audit 先發現。index.html
+   係主頁面，唔改佢嘅顏色；categories.css 改做同步。
+   index.html 本身冇分 light/dark 兩套 --cat-color，dark/light 呢度都用
+   返同一組 hue，淨係 active-bg（呢個 concept index.html 冇對應）跟返
+   原本嘅深/淺背景邏輯分開定。 */
+body.cat-新聞, [data-cat="新聞"] { --cat-rgb: 77 163 255;  --cat-active-bg: #16283d; }
+body.cat-國際, [data-cat="國際"] { --cat-rgb: 167 139 250; --cat-active-bg: #2a2340; }
+body.cat-娛樂, [data-cat="娛樂"] { --cat-rgb: 244 114 182; --cat-active-bg: #3d1f2e; }
+body.cat-消閒, [data-cat="消閒"] { --cat-rgb: 101 216 137; --cat-active-bg: #1a3322; }
+body.cat-科技, [data-cat="科技"] { --cat-rgb: 34 211 238;  --cat-active-bg: #123338; }
+body.cat-網媒, [data-cat="網媒"] { --cat-rgb: 251 146 60;  --cat-active-bg: #3d2712; }
+body.cat-外媒, [data-cat="外媒"] { --cat-rgb: 250 204 21;  --cat-active-bg: #3a3312; }
+
+body.theme-light.cat-新聞, body.theme-light [data-cat="新聞"] { --cat-rgb: 77 163 255;  --cat-active-bg: #eaf3ff; }
+body.theme-light.cat-國際, body.theme-light [data-cat="國際"] { --cat-rgb: 167 139 250; --cat-active-bg: #f3f0ff; }
+body.theme-light.cat-娛樂, body.theme-light [data-cat="娛樂"] { --cat-rgb: 244 114 182; --cat-active-bg: #fef0f8; }
+body.theme-light.cat-消閒, body.theme-light [data-cat="消閒"] { --cat-rgb: 101 216 137; --cat-active-bg: #eafbf0; }
+body.theme-light.cat-科技, body.theme-light [data-cat="科技"] { --cat-rgb: 34 211 238;  --cat-active-bg: #e7fbfd; }
+body.theme-light.cat-網媒, body.theme-light [data-cat="網媒"] { --cat-rgb: 251 146 60;  --cat-active-bg: #fff3e6; }
+body.theme-light.cat-外媒, body.theme-light [data-cat="外媒"] { --cat-rgb: 250 204 21;  --cat-active-bg: #fdf6e0; }
